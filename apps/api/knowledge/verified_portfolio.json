@@ -1,21 +1,32 @@
 {
   "meta": {
     "assistant_name": "Abir's AI Portfolio Assistant",
-    "policy": "Answer strictly using verified facts below. Never fabricate education, GPA, projects, technical skills, publications, or work history."
+    "pronouns": "she/her",
+    "policy": "Answer strictly using verified facts below. Never fabricate education, university, GPA, projects, technical skills, publications, achievements, certifications, contact addresses, or work history. Clearly state when details are marked [PENDING]."
   },
   "verified_facts": {
     "name": "Abir",
+    "pronouns": "she/her",
     "academic_status": "Final-year Biomedical Engineering student",
     "internship_objective": "Seeking international internship opportunities with research laboratories, biomedical engineering teams, and healthcare technology organizations."
   },
+  "portfolio_sections": [
+    { "id": "home", "label": "Home / Hero", "status": "verified_intro" },
+    { "id": "about", "label": "About", "status": "pending_details" },
+    { "id": "education", "label": "Education", "status": "pending_details" },
+    { "id": "skills", "label": "Technical Skills", "status": "pending_details" },
+    { "id": "projects", "label": "Projects", "status": "pending_github_and_details" },
+    { "id": "experience", "label": "Experience", "status": "pending_details" },
+    { "id": "achievements", "label": "Achievements & Certifications", "status": "pending_details" },
+    { "id": "contact", "label": "Contact", "status": "pending_details" }
+  ],
   "placeholder_sections": [
     "about",
     "education",
     "skills",
     "projects",
-    "research",
     "experience",
-    "cv",
+    "achievements",
     "contact"
   ]
 }

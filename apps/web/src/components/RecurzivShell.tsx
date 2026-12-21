@@ -5,7 +5,9 @@ import { LeftStageHud } from './LeftStageHud';
 import { IncomingTransmissionCard } from './home/IncomingTransmissionCard';
 import { SuggestedPrompts } from './home/SuggestedPrompts';
 import { DockedChatBar } from './chat/DockedChatBar';
-import { useExperienceStore } from '../store/useExperienceStore';
+import { ConversationThread } from './chat/ConversationThread';
+import { useAssistantController } from '../hooks/useAssistantController';
+import { useExperienceStore, type AssistantActionHint } from '../store/useExperienceStore';
 
 function formatLiveTime(date: Date): string {
   return date.toLocaleTimeString('en-GB', {
@@ -17,28 +19,37 @@ function formatLiveTime(date: Date): string {
 }
 
 /**
- * Milestone R2 Shell — Faithful Recurziv Homepage Composition:
- * - Persistent left 3D sculpted wireframe head stage (~41.5% desktop / full-bleed mobile)
- * - Right translucent dark-glass container (#info-panel, ~58.5% desktop) with:
- *   1. Live location/clock header + staggered 3-line hamburger trigger
- *   2. Incoming Transmission CRT card (concentric squares, IPA phonetic, typewriter cursor)
- *   3. Two-line white/electric-cyan manifesto + hairline divider
- *   4. Auto-scanning `01`–`04` suggested question pills
- *   5. Custom cyan scrollbar + top/bottom triangle endcaps
- * - Docked unlocked bottom chat input bar (`#chat-row`) + 1-line AI disclaimer
- * - Mobile full-bleed hero + floating `z-40` `chat ↔ ×` panel toggle
+ * Persistent Split-Stage Glass Shell:
+ * - Left 3D Stage HUD (~41.5% desktop / full-bleed mobile) with provisional default P4 Neural Aura
+ *   and preserved P1/P2/P3/A1 comparison switcher.
+ * - Right translucent dark-glass container (#info-panel, ~58.5% desktop) hosting:
+ *   - Hero overview (Incoming Transmission + Manifesto + 01–04 Suggested Questions)
+ *   - Live multi-turn Conversational Thread connected to FastAPI `/api/chat` + female voice `/api/tts`
+ * - Docked bottom chat bar with real microphone STT, live Web Audio FFT sync, and interrupt controls.
  */
 export function RecurzivShell() {
   const mobilePanelOpen = useExperienceStore((s) => s.mobilePanelOpen);
   const setMobilePanelOpen = useExperienceStore((s) => s.setMobilePanelOpen);
+  const chatOpen = useExperienceStore((s) => s.chatOpen);
+  const setChatOpen = useExperienceStore((s) => s.setChatOpen);
+  const messages = useExperienceStore((s) => s.messages);
+  const isStreaming = useExperienceStore((s) => s.isStreaming);
+  const speakingMessageId = useExperienceStore((s) => s.speakingMessageId);
+  const micStatus = useExperienceStore((s) => s.micStatus);
+  const lastError = useExperienceStore((s) => s.lastError);
+  const setLastError = useExperienceStore((s) => s.setLastError);
+  const clearMessages = useExperienceStore((s) => s.clearMessages);
   const setAssistantState = useExperienceStore((s) => s.setAssistantState);
+
+  const { sendMessage, speakMessage, stopVoiceOutput, stopAllActivity, toggleMicrophone } =
+    useAssistantController();
 
   const [clockText, setClockText] = useState(() => formatLiveTime(new Date()));
   const [inputValue, setInputValue] = useState('');
   const [noticeText, setNoticeText] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const stateTimersRef = useRef<number[]>([]);
+  const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -49,63 +60,47 @@ export function RecurzivShell() {
 
   useEffect(() => {
     return () => {
-      for (const t of stateTimersRef.current) window.clearTimeout(t);
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     };
   }, []);
 
-  const clearPendingTimers = () => {
-    for (const t of stateTimersRef.current) window.clearTimeout(t);
-    stateTimersRef.current = [];
-  };
-
-  /**
-   * Milestone R2 interactive handoff preview:
-   * Selecting a pill or submitting text focuses the unlocked dock, runs a brief authentic
-   * THINKING -> SPEAKING -> ONLINE 3D head reaction, and shows a subtle non-intrusive
-   * status note while full FastAPI SSE streaming & drawers remain scoped for Milestone R3.
-   */
-  const triggerInteractionPreview = (query: string) => {
-    clearPendingTimers();
-    setInputValue(query);
-    setNoticeText(`queued "${query}" — real fastAPI text & voice conversation arrives in milestone a2.`);
-    setAssistantState('thinking');
-
-    const tSpeak = window.setTimeout(() => {
-      setAssistantState('speaking');
-    }, 900);
-
-    const tIdle = window.setTimeout(() => {
-      setAssistantState('idle');
-    }, 3100);
-
-    const tHideNotice = window.setTimeout(() => {
-      setNoticeText(null);
-    }, 4500);
-
-    stateTimersRef.current.push(tSpeak, tIdle, tHideNotice);
+  const showNotice = (text: string) => {
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    setNoticeText(text);
+    noticeTimerRef.current = window.setTimeout(() => setNoticeText(null), 4200);
   };
 
   const handleSelectPrompt = (promptText: string) => {
-    triggerInteractionPreview(promptText);
-    inputRef.current?.focus();
+    setInputValue('');
+    void sendMessage(promptText);
   };
 
   const handleSubmitChat = (query: string) => {
-    triggerInteractionPreview(query);
     setInputValue('');
+    void sendMessage(query);
   };
 
-  const handleDeferredControl = (label: string) => {
-    clearPendingTimers();
-    setNoticeText(`${label} — arriving in the next milestone.`);
-    const tHide = window.setTimeout(() => setNoticeText(null), 3200);
-    stateTimersRef.current.push(tHide);
+  const handleActionHint = (action: AssistantActionHint) => {
+    showNotice(
+      `section "${action.target}" navigation opens in Milestone C3 (8-section portfolio views).`,
+    );
   };
+
+  const handleClearConversation = () => {
+    stopAllActivity();
+    clearMessages();
+    setChatOpen(false);
+  };
+
+  const isBusy = isStreaming || speakingMessageId !== null;
+  const activeToast = lastError || noticeText;
 
   return (
     <div className="relative z-10 flex h-full w-full flex-col lg:flex-row lg:gap-[14px] lg:p-[14px]">
       {/* LEFT PERSISTENT 3D STAGE HUD (~41.5% desktop / full-bleed mobile) */}
-      <LeftStageHud onToggleMenu={() => handleDeferredControl('8-section portfolio navigation overlay (milestone a3)')} />
+      <LeftStageHud
+        onToggleMenu={() => showNotice('8-section portfolio navigation overlay arrives in Milestone C3.')}
+      />
 
       {/* RIGHT COLUMN: Glass Container + Docked Bottom Chat Bar (~58.5% desktop) */}
       <div className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex flex-col lg:pointer-events-auto lg:static lg:h-full lg:w-[58.5%]">
@@ -117,7 +112,7 @@ export function RecurzivShell() {
               : 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
           }`}
         >
-          {/* Subtle Cyan Triangle Scrollbar Endcaps matching Recurziv's right rail */}
+          {/* Subtle Cyan Triangle Scrollbar Endcaps */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute top-[6px] right-[5px] z-20 text-[7px] leading-none text-[#00d4ff]/55 select-none"
@@ -133,7 +128,7 @@ export function RecurzivShell() {
 
           {/* Scrollable Inner Viewport (#panel-scroll) */}
           <main className="rz-scroll flex flex-1 flex-col overflow-y-auto px-5 py-5 pb-16 sm:px-8 sm:py-6 lg:pb-7">
-            {/* Top Utility Bar: Pulsing Cyan Dot + Live Coordinates & Clock Left, 3-Line Menu Right */}
+            {/* Top Utility Bar: Pulsing Cyan Dot + Live Coordinates & Clock Left, Session/Menu Controls Right */}
             <header className="flex items-center justify-between gap-4 pb-5">
               <div className="rz-mono flex items-center gap-2 text-[10px] tracking-[0.15em] uppercase sm:text-[11px]">
                 <span className="h-[7px] w-[7px] rounded-full bg-[#00d4ff] shadow-[0_0_8px_#00d4ff]" />
@@ -141,51 +136,84 @@ export function RecurzivShell() {
                 <span className="text-[#00d4ff] tabular-nums">LOCAL {clockText}</span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleDeferredControl('8-section portfolio navigation overlay (milestone a3)')}
-                aria-label="Open menu"
-                title="8-Section Navigation Overlay arrives in Milestone A3"
-                className="hidden h-9 w-9 cursor-pointer flex-col items-end justify-center gap-[5px] text-slate-300 transition hover:text-[#00d4ff] lg:flex"
-              >
-                <span className="h-[1px] w-6 bg-current" />
-                <span className="h-[1px] w-5 bg-current opacity-85" />
-                <span className="h-[1px] w-6 bg-current opacity-70" />
-              </button>
+              <div className="flex items-center gap-3">
+                {!chatOpen && messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(true)}
+                    className="rz-mono cursor-pointer rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-[9.5px] tracking-[0.14em] text-cyan-200 uppercase transition hover:border-cyan-300"
+                  >
+                    chat ({messages.length})
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => showNotice('8-section portfolio navigation overlay arrives in Milestone C3.')}
+                  aria-label="Open menu"
+                  title="8-Section Navigation Overlay arrives in Milestone C3"
+                  className="hidden h-9 w-9 cursor-pointer flex-col items-end justify-center gap-[5px] text-slate-300 transition hover:text-[#00d4ff] lg:flex"
+                >
+                  <span className="h-[1px] w-6 bg-current" />
+                  <span className="h-[1px] w-5 bg-current opacity-85" />
+                  <span className="h-[1px] w-6 bg-current opacity-70" />
+                </button>
+              </div>
             </header>
 
-            {/* Section 1: Incoming Transmission Card (.rz-con-screen) */}
-            <IncomingTransmissionCard />
+            {chatOpen ? (
+              <ConversationThread
+                onBackToOverview={() => setChatOpen(false)}
+                onReplayVoice={(id, text) => void speakMessage(id, text)}
+                onStopVoice={stopVoiceOutput}
+                onRetryMessage={(prompt) => void sendMessage(prompt)}
+                onActionHint={handleActionHint}
+                onClearHistory={handleClearConversation}
+              />
+            ) : (
+              <>
+                {/* Section 1: Incoming Transmission Card (.rz-con-screen) */}
+                <IncomingTransmissionCard />
 
-            {/* Section 2: Two-Line Studio Manifesto + Hairline Rule (.rz-rec-manifesto) */}
-            <section className="mt-6 shrink-0 sm:mt-8" aria-label="Studio statement">
-              <p className="text-[19px] leading-[1.35] font-normal tracking-[-0.01em] text-[#eef5fc] lowercase sm:text-[21px]">
-                {DEMO_STUDIO_HOME.manifestoLine1}
-              </p>
-              <p className="rz-manifesto-cyan mt-0.5 text-[19px] leading-[1.35] font-semibold tracking-[-0.01em] lowercase sm:text-[21px]">
-                {DEMO_STUDIO_HOME.manifestoLine2}
-              </p>
-            </section>
+                {/* Section 2: Two-Line Studio Manifesto + Hairline Rule */}
+                <section className="mt-6 shrink-0 sm:mt-8" aria-label="Portfolio statement">
+                  <p className="text-[19px] leading-[1.35] font-normal tracking-[-0.01em] text-[#eef5fc] lowercase sm:text-[21px]">
+                    {DEMO_STUDIO_HOME.manifestoLine1}
+                  </p>
+                  <p className="rz-manifesto-cyan mt-0.5 text-[19px] leading-[1.35] font-semibold tracking-[-0.01em] lowercase sm:text-[21px]">
+                    {DEMO_STUDIO_HOME.manifestoLine2}
+                  </p>
+                </section>
 
-            {/* Hairline Divider pushed nicely with generous breathing room like Recurziv */}
-            <div className="mt-auto shrink-0 pt-6 sm:pt-8">
-              <div className="h-px w-full bg-[#00d4ff]/12" />
-
-              {/* Section 3: Auto-Scanning Suggested Questions (01–04) */}
-              <SuggestedPrompts onSelectPrompt={handleSelectPrompt} />
-            </div>
+                {/* Hairline Divider + Suggested Questions (01–04) */}
+                <div className="mt-auto shrink-0 pt-6 sm:pt-8">
+                  <div className="h-px w-full bg-[#00d4ff]/12" />
+                  <SuggestedPrompts onSelectPrompt={handleSelectPrompt} />
+                </div>
+              </>
+            )}
           </main>
 
-          {/* Subtle Non-Intrusive R2 Interaction Feedback Toast (anchored cleanly in upper-right header band so pills stay unobstructed) */}
-          {noticeText && (
+          {/* Subtle Non-Intrusive Notice / Error Banner */}
+          {activeToast && (
             <div
               role="status"
-              className="pointer-events-auto absolute top-4 right-5 left-5 z-30 flex items-center justify-between gap-3 rounded-xl border border-[#00d4ff]/40 bg-[#041022]/95 px-3.5 py-2 text-[11.5px] text-cyan-100 lowercase shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-md lg:right-16 lg:left-auto lg:max-w-[460px]"
+              className={`pointer-events-auto absolute top-4 right-5 left-5 z-30 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-[11.5px] lowercase shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-md lg:right-16 lg:left-auto lg:max-w-[460px] ${
+                lastError
+                  ? 'border-rose-400/55 bg-[#1a0812]/95 text-rose-100'
+                  : 'border-[#00d4ff]/40 bg-[#041022]/95 text-cyan-100'
+              }`}
             >
-              <span className="truncate">{noticeText}</span>
+              <span className="line-clamp-2">{activeToast}</span>
               <button
                 type="button"
-                onClick={() => setNoticeText(null)}
+                onClick={() => {
+                  setNoticeText(null);
+                  setLastError(null);
+                  if (useExperienceStore.getState().assistantState === 'error') {
+                    setAssistantState('idle');
+                  }
+                }}
                 aria-label="Dismiss notice"
                 className="shrink-0 cursor-pointer text-slate-400 transition hover:text-white"
               >
@@ -195,22 +223,28 @@ export function RecurzivShell() {
           )}
         </div>
 
-        {/* Unlocked Interactive Bottom Docked Chat Pill + Disclaimer */}
+        {/* Real Interactive Bottom Docked Chat Pill + Disclaimer */}
         <DockedChatBar
           value={inputValue}
           onChange={setInputValue}
           onSubmit={handleSubmitChat}
-          onProfileClick={() => handleDeferredControl('visitor details drawer (milestone a2)')}
-          onMicClick={() => handleDeferredControl('live microphone speech recognition & voice output (milestone a2)')}
+          onStop={stopAllActivity}
+          onProfileClick={() => {
+            if (messages.length > 0) setChatOpen(!chatOpen);
+            else showNotice('ask a question below or tap the microphone to start a live session.');
+          }}
+          onMicClick={() => void toggleMicrophone()}
+          isBusy={isBusy}
+          micStatus={micStatus}
           inputRef={inputRef}
         />
       </div>
 
-      {/* Mobile Floating Chat Panel Toggle (root-level z-40 so it ALWAYS floats clickable above expanded panel) */}
+      {/* Mobile Floating Chat Panel Toggle (root-level z-40) */}
       <button
         type="button"
         onClick={() => setMobilePanelOpen(!mobilePanelOpen)}
-        aria-label={mobilePanelOpen ? 'Close Demo Assistant panel' : 'Open Demo Assistant panel'}
+        aria-label={mobilePanelOpen ? 'Close Assistant panel' : 'Open Assistant panel'}
         className={`pointer-events-auto fixed right-4 bottom-[96px] z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border backdrop-blur-md transition lg:hidden ${
           mobilePanelOpen
             ? 'border-cyan-400/80 bg-[#05152b]/95 text-cyan-300 shadow-[0_0_20px_rgba(0,212,255,0.45)]'

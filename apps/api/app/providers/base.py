@@ -1,17 +1,20 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from pydantic import BaseModel, Field
 
 
 class UIActionHint(BaseModel):
-    type: str = Field(..., description="Frontend UI action identifier, e.g. 'navigate' or 'open_drawer'")
+    type: str = Field(..., description="Frontend UI action identifier, e.g. 'navigate'")
     target: str = Field(..., description="Target section or resource ID")
     label: str = Field(..., description="Button label shown inline in chat")
 
 
 class StreamEvent(BaseModel):
-    type: str  # "token" | "action" | "done" | "error"
+    type: str  # "meta" | "token" | "action" | "done" | "error"
     content: str = ""
+    provider: str = ""
+    fallback: bool = False
     action: UIActionHint | None = None
 
 
@@ -35,11 +38,19 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
 
+@dataclass
+class TTSResult:
+    audio_bytes: bytes
+    media_type: str
+    provider_id: str
+    voice_name: str
+
+
 class TTSProvider(ABC):
-    """Provider-independent interface for future neural TTS + phoneme/viseme timing."""
+    """Provider-independent interface for female voice speech synthesis returning real audio bytes."""
 
     provider_id: str
 
     @abstractmethod
-    async def synthesize(self, text: str) -> dict:
+    async def synthesize(self, text: str, voice: str | None = None) -> TTSResult:
         raise NotImplementedError

@@ -4,7 +4,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.providers.base import ChatMessage
+from app.providers.base import ChatMessage, StreamEvent
+from app.providers.local_verified import LocalVerifiedProvider
 from app.providers.registry import get_llm_provider
 
 router = APIRouter(prefix="/api", tags=["assistant"])
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["assistant"])
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=1200)
-    history: list[ChatMessage] = Field(default_factory=list)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=30)
 
 
 def load_verified_knowledge() -> dict:
@@ -23,12 +24,41 @@ def load_verified_knowledge() -> dict:
 
 @router.post("/chat")
 async def chat_stream(payload: ChatRequest):
-    provider = get_llm_provider()
+    cleaned_msg = payload.message.strip()
+    provider, used_fallback = get_llm_provider()
     knowledge = load_verified_knowledge()
 
     async def event_generator():
-        async for event in provider.stream_reply(payload.message, payload.history, knowledge):
-            yield f"data: {event.model_dump_json()}\n\n"
+        if not cleaned_msg:
+            err = StreamEvent(type="error", content="Please enter or speak a question first.", provider=provider.provider_id)
+            yield f"data: {err.model_dump_json()}\n\n"
+            return
+
+        meta = StreamEvent(
+            type="meta",
+            provider=provider.provider_id,
+            fallback=used_fallback,
+        )
+        yield f"data: {meta.model_dump_json()}\n\n"
+
+        try:
+            async for event in provider.stream_reply(cleaned_msg, payload.history, knowledge):
+                yield f"data: {event.model_dump_json()}\n\n"
+        except Exception:
+            # Graceful resilience: if an external cloud LLM fails mid-call, fall back cleanly to LocalVerifiedProvider
+            if provider.provider_id != "local_verified":
+                local_fb = LocalVerifiedProvider()
+                fb_meta = StreamEvent(type="meta", provider=local_fb.provider_id, fallback=True)
+                yield f"data: {fb_meta.model_dump_json()}\n\n"
+                async for event in local_fb.stream_reply(cleaned_msg, payload.history, knowledge):
+                    yield f"data: {event.model_dump_json()}\n\n"
+            else:
+                err = StreamEvent(
+                    type="error",
+                    content="The assistant encountered an unexpected backend error. Please try again.",
+                    provider=provider.provider_id,
+                )
+                yield f"data: {err.model_dump_json()}\n\n"
 
     return StreamingResponse(
         event_generator(),

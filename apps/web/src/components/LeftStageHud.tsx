@@ -92,6 +92,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const setAvatarVariant = useExperienceStore((s) => s.setAvatarVariant);
   const soundEnabled = useExperienceStore((s) => s.soundEnabled);
   const toggleSound = useExperienceStore((s) => s.toggleSound);
+  const audioEnergySource = useExperienceStore((s) => s.audioEnergySource);
   const setRoute = useExperienceStore((s) => s.setRoute);
   const infoPopoverOpen = useExperienceStore((s) => s.infoPopoverOpen);
   const setInfoPopoverOpen = useExperienceStore((s) => s.setInfoPopoverOpen);
@@ -256,6 +257,11 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
               <span className="text-slate-400/90">AI ENTITY</span>
               <span className="text-slate-600">·</span>
               <span className={meta.textClass}>{meta.label}</span>
+              {audioEnergySource === 'live-audio' && (
+                <span className="rounded border border-amber-300/45 bg-amber-400/10 px-1.5 py-[1px] text-[8.5px] tracking-[0.12em] text-amber-200">
+                  FFT
+                </span>
+              )}
             </p>
 
             {/* Desktop inline speaker toggle */}

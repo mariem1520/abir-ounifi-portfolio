@@ -2,6 +2,9 @@ import { create } from 'zustand';
 
 export type AssistantHudState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
 export type AudioEnergySource = 'none' | 'live-audio' | 'simulated';
+export type MicStatus = 'idle' | 'requesting' | 'listening' | 'denied' | 'unsupported' | 'error';
+export type TtsSyncMode = 'idle' | 'live-fft' | 'browser-fallback' | 'muted' | 'unavailable';
+
 export type AvatarVariant =
   | 'p1-lattice'
   | 'p2-constellation'
@@ -16,8 +19,38 @@ export type PortfolioRoute =
   | 'skills'
   | 'experience'
   | 'projects'
+  | 'achievements'
   | 'research'
   | 'contact';
+
+export interface AssistantActionHint {
+  type: string;
+  target: string;
+  label: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  streaming?: boolean;
+  provider?: string;
+  fallback?: boolean;
+  actions?: AssistantActionHint[];
+  voiceMode?: 'live-fft' | 'browser-fallback' | 'text-only';
+  voiceLabel?: string;
+  error?: boolean;
+  timestamp: number;
+}
+
+export interface BackendHealthInfo {
+  online: boolean;
+  aiProvider: string;
+  aiFallback: boolean;
+  ttsProvider: string;
+  ttsVoice: string;
+  knowledgeLoaded: boolean;
+}
 
 interface PointerVector {
   x: number;
@@ -32,6 +65,17 @@ interface ExperienceStoreState {
   audioEnergy: number;
   audioEnergySource: AudioEnergySource;
   pointer: PointerVector;
+
+  // Real Interactive Conversation, Voice & Microphone State (Milestone C2)
+  messages: ConversationMessage[];
+  chatOpen: boolean;
+  isStreaming: boolean;
+  speakingMessageId: string | null;
+  interimTranscript: string;
+  micStatus: MicStatus;
+  ttsSyncMode: TtsSyncMode;
+  backendHealth: BackendHealthInfo | null;
+  lastError: string | null;
 
   // Performance & Motion
   qualityTier: QualityTier;
@@ -51,8 +95,23 @@ interface ExperienceStoreState {
   setAssistantState: (state: AssistantHudState) => void;
   setAvatarVariant: (variant: AvatarVariant) => void;
   toggleSound: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
   setAudioEnergy: (energy: number, source?: AudioEnergySource) => void;
   setPointer: (x: number, y: number) => void;
+
+  addMessage: (msg: ConversationMessage) => void;
+  appendMessageToken: (id: string, token: string) => void;
+  updateMessage: (id: string, patch: Partial<ConversationMessage>) => void;
+  clearMessages: () => void;
+  setChatOpen: (open: boolean) => void;
+  setIsStreaming: (streaming: boolean) => void;
+  setSpeakingMessageId: (id: string | null) => void;
+  setInterimTranscript: (text: string) => void;
+  setMicStatus: (status: MicStatus) => void;
+  setTtsSyncMode: (mode: TtsSyncMode) => void;
+  setBackendHealth: (health: BackendHealthInfo | null) => void;
+  setLastError: (err: string | null) => void;
+
   setQualityTier: (tier: QualityTier) => void;
   setReducedMotion: (reduced: boolean) => void;
   completePreloader: () => void;
@@ -90,10 +149,20 @@ function detectInitialVariant(): AvatarVariant {
 export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   assistantState: 'idle',
   avatarVariant: detectInitialVariant(),
-  soundEnabled: false,
+  soundEnabled: true,
   audioEnergy: 0,
   audioEnergySource: 'none',
   pointer: { x: 0, y: 0 },
+
+  messages: [],
+  chatOpen: false,
+  isStreaming: false,
+  speakingMessageId: null,
+  interimTranscript: '',
+  micStatus: 'idle',
+  ttsSyncMode: 'idle',
+  backendHealth: null,
+  lastError: null,
 
   qualityTier: detectInitialQualityTier(),
   reducedMotion:
@@ -112,9 +181,30 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   setAssistantState: (assistantState) => set({ assistantState }),
   setAvatarVariant: (avatarVariant) => set({ avatarVariant }),
   toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   setAudioEnergy: (audioEnergy, source = 'live-audio') =>
     set({ audioEnergy, audioEnergySource: audioEnergy > 0.001 ? source : 'none' }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
+
+  addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg] })),
+  appendMessageToken: (id, token) =>
+    set((s) => ({
+      messages: s.messages.map((m) => (m.id === id ? { ...m, content: m.content + token } : m)),
+    })),
+  updateMessage: (id, patch) =>
+    set((s) => ({
+      messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    })),
+  clearMessages: () => set({ messages: [], lastError: null, speakingMessageId: null }),
+  setChatOpen: (chatOpen) => set({ chatOpen }),
+  setIsStreaming: (isStreaming) => set({ isStreaming }),
+  setSpeakingMessageId: (speakingMessageId) => set({ speakingMessageId }),
+  setInterimTranscript: (interimTranscript) => set({ interimTranscript }),
+  setMicStatus: (micStatus) => set({ micStatus }),
+  setTtsSyncMode: (ttsSyncMode) => set({ ttsSyncMode }),
+  setBackendHealth: (backendHealth) => set({ backendHealth }),
+  setLastError: (lastError) => set({ lastError }),
+
   setQualityTier: (qualityTier) => set({ qualityTier }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
   completePreloader: () => set({ preloaderDone: true }),

@@ -21,8 +21,8 @@ const AURA_ARC_VERT = /* glsl */ `
     vAngle = aAngle;
     vec3 p = position;
 
-    // LISTENING: crisp concentric waves converge inward toward the entity core
-    float pull = uListen * (0.26 + 0.10 * sin(uTime * 3.1 - uRingIdx * 1.2));
+    // LISTENING: crisp concentric waves converge inward, pulsing subtly with real microphone RMS
+    float pull = uListen * (0.24 + uVisualEnergy * 0.14 + 0.08 * sin(uTime * 3.1 - uRingIdx * 1.2));
     p.xy *= (1.0 - pull);
 
     // SPEAKING: graceful acoustic contour ripples modulated cleanly by visual speech energy
@@ -215,7 +215,8 @@ export function NeuralAuraStateField() {
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    const { assistantState, audioEnergy, reducedMotion } = useExperienceStore.getState();
+    const { assistantState, audioEnergy, audioEnergySource, reducedMotion } =
+      useExperienceStore.getState();
 
     blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
     blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
@@ -224,9 +225,12 @@ export function NeuralAuraStateField() {
 
     const { listen, think, speak, error } = blends.current;
 
-    // Separate real external audio energy from simulated preview animation cleanly
-    const hasLiveAudio = audioEnergy > 0.001;
-    const simulatedCadence = speak > 0.02 ? 0.44 + 0.34 * Math.sin(t * 7.2) + 0.22 * Math.cos(t * 11.4) : 0;
+    // Strictly separate real Web Audio FFT amplitude from simulated fallback cadence
+    const hasLiveAudio = audioEnergySource === 'live-audio' && audioEnergy > 0.001;
+    const simulatedCadence =
+      !hasLiveAudio && speak > 0.02
+        ? 0.44 + 0.34 * Math.sin(t * 7.2) + 0.22 * Math.cos(t * 11.4)
+        : 0;
     const visualEnergy = hasLiveAudio ? audioEnergy : simulatedCadence;
 
     rings.forEach((r, idx) => {

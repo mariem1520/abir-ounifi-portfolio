@@ -20,22 +20,30 @@ import {
 } from './neuralAuraShaders';
 
 /**
- * Cleanly separates real external audio energy (when connected to live TTS / microphone
- * analysis in a future milestone) from simulated preview visual cadence.
+ * Cleanly separates real Web Audio API FFT energy (`audioEnergySource === 'live-audio'`)
+ * from simulated preview cadence (only used during manual state inspection or non-FFT fallback).
  */
 function resolveNeuralAuraSpeechActivity(
   speakBlend: number,
+  listenBlend: number,
   externalAudioEnergy: number,
+  audioEnergySource: 'none' | 'live-audio' | 'simulated',
   elapsedSec: number,
-): { visualEnergy: number; isExternalAudioDriven: boolean } {
-  if (externalAudioEnergy > 0.001) {
-    return { visualEnergy: THREE.MathUtils.clamp(externalAudioEnergy, 0, 1), isExternalAudioDriven: true };
+): { visualEnergy: number; isLiveAudioSynced: boolean } {
+  if (audioEnergySource === 'live-audio' && externalAudioEnergy > 0.001) {
+    return {
+      visualEnergy: THREE.MathUtils.clamp(externalAudioEnergy, 0, 1),
+      isLiveAudioSynced: true,
+    };
+  }
+  if (listenBlend > 0.02) {
+    return { visualEnergy: 0, isLiveAudioSynced: false };
   }
   if (speakBlend <= 0.01) {
-    return { visualEnergy: 0, isExternalAudioDriven: false };
+    return { visualEnergy: 0, isLiveAudioSynced: false };
   }
   const simulated = 0.42 + 0.34 * Math.sin(elapsedSec * 7.4) + 0.24 * Math.cos(elapsedSec * 11.8);
-  return { visualEnergy: simulated, isExternalAudioDriven: false };
+  return { visualEnergy: simulated, isLiveAudioSynced: false };
 }
 
 function buildChordLineGeometry(positions: number[], chordPairs: number[], seedStart: number): THREE.BufferGeometry {
@@ -442,7 +450,8 @@ export function PrototypeNeuralAura() {
     if (!built) return;
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    const { pointer, assistantState, reducedMotion, audioEnergy, qualityTier } = useExperienceStore.getState();
+    const { pointer, assistantState, reducedMotion, audioEnergy, audioEnergySource, qualityTier } =
+      useExperienceStore.getState();
 
     blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
     blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
@@ -450,7 +459,13 @@ export function PrototypeNeuralAura() {
     blends.current.error = THREE.MathUtils.lerp(blends.current.error, assistantState === 'error' ? 1 : 0, dt * 4.5);
 
     const { listen, think, speak, error } = blends.current;
-    const { visualEnergy } = resolveNeuralAuraSpeechActivity(speak, audioEnergy, t);
+    const { visualEnergy } = resolveNeuralAuraSpeechActivity(
+      speak,
+      listen,
+      audioEnergy,
+      audioEnergySource,
+      t,
+    );
 
     // Quality-tier adaptive particle density for smooth desktop & mobile frame rates
     const cloudRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.72 : 0.45;
