@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, X } from 'lucide-react';
 import { DEMO_STUDIO_HOME } from '../data/recreationData';
+import type { PortfolioSectionId } from '../data/abirPortfolioData';
 import { LeftStageHud } from './LeftStageHud';
 import { IncomingTransmissionCard } from './home/IncomingTransmissionCard';
 import { SuggestedPrompts } from './home/SuggestedPrompts';
 import { DockedChatBar } from './chat/DockedChatBar';
 import { ConversationThread } from './chat/ConversationThread';
+import { PortfolioNavOverlay, PortfolioSectionTabs } from './portfolio/PortfolioNavigation';
+import { ProjectsSection } from './portfolio/ProjectsSection';
+import {
+  AboutSection,
+  AchievementsSection,
+  ContactSection,
+  EducationSection,
+  ExperienceSection,
+  SkillsSection,
+} from './portfolio/PortfolioSections';
 import { useAssistantController } from '../hooks/useAssistantController';
 import { useExperienceStore, type AssistantActionHint } from '../store/useExperienceStore';
 
@@ -18,16 +29,34 @@ function formatLiveTime(date: Date): string {
   });
 }
 
+const VALID_SECTIONS = new Set<PortfolioSectionId>([
+  'home',
+  'about',
+  'education',
+  'skills',
+  'projects',
+  'experience',
+  'achievements',
+  'contact',
+]);
+
 /**
- * Persistent Split-Stage Glass Shell:
- * - Left 3D Stage HUD (~41.5% desktop / full-bleed mobile) with provisional default P4 Neural Aura
- *   and preserved P1/P2/P3/A1 comparison switcher.
- * - Right translucent dark-glass container (#info-panel, ~58.5% desktop) hosting:
- *   - Hero overview (Incoming Transmission + Manifesto + 01–04 Suggested Questions)
- *   - Live multi-turn Conversational Thread connected to FastAPI `/api/chat` + female voice `/api/tts`
- * - Docked bottom chat bar with real microphone STT, live Web Audio FFT sync, and interrupt controls.
+ * Complete 8-Section Biomedical Engineering Portfolio Shell + Live Interactive AI Assistant:
+ * - Persistent Left 3D Stage HUD (~41.5% desktop / full-bleed mobile) with provisional default
+ *   P4 · NEURAL AURA, live Web Audio FFT sync, and preserved P1/P2/P3/A1 comparison switcher.
+ * - Persistent Right Dark-Glass Workspace (~58.5% desktop / z-30 mobile overlay) hosting:
+ *   - Compact 8-section navigation rail + full hamburger Navigation Overlay
+ *   - All 8 Biomedical Engineering sections + interactive GitHub Project Detail View
+ *   - Live multi-turn Conversational Thread connected to FastAPI `/api/chat` & female voice `/api/tts`
+ *   - Real AI-driven navigation (`navigate` & `open_project` action chips!)
  */
 export function RecurzivShell() {
+  const route = useExperienceStore((s) => s.route);
+  const setRoute = useExperienceStore((s) => s.setRoute);
+  const selectedProjectId = useExperienceStore((s) => s.selectedProjectId);
+  const setSelectedProjectId = useExperienceStore((s) => s.setSelectedProjectId);
+  const menuOpen = useExperienceStore((s) => s.menuOpen);
+  const setMenuOpen = useExperienceStore((s) => s.setMenuOpen);
   const mobilePanelOpen = useExperienceStore((s) => s.mobilePanelOpen);
   const setMobilePanelOpen = useExperienceStore((s) => s.setMobilePanelOpen);
   const chatOpen = useExperienceStore((s) => s.chatOpen);
@@ -49,6 +78,7 @@ export function RecurzivShell() {
   const [noticeText, setNoticeText] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
   const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -64,10 +94,29 @@ export function RecurzivShell() {
     };
   }, []);
 
+  // Scroll glass panel gracefully to top on section or project-detail switch
+  useEffect(() => {
+    if (!chatOpen && scrollRef.current) {
+      scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [route, selectedProjectId, chatOpen]);
+
   const showNotice = (text: string) => {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     setNoticeText(text);
-    noticeTimerRef.current = window.setTimeout(() => setNoticeText(null), 4200);
+    noticeTimerRef.current = window.setTimeout(() => setNoticeText(null), 3800);
+  };
+
+  const navigateToSection = (section: PortfolioSectionId, projectId: string | null = null) => {
+    setSelectedProjectId(projectId);
+    setRoute(section);
+    setChatOpen(false);
+    setMenuOpen(false);
+    setMobilePanelOpen(true);
+  };
+
+  const openProjectDetail = (projectId: string) => {
+    navigateToSection('projects', projectId);
   };
 
   const handleSelectPrompt = (promptText: string) => {
@@ -81,9 +130,14 @@ export function RecurzivShell() {
   };
 
   const handleActionHint = (action: AssistantActionHint) => {
-    showNotice(
-      `section "${action.target}" navigation opens in Milestone C3 (8-section portfolio views).`,
-    );
+    if (action.type === 'open_project' && action.target) {
+      openProjectDetail(action.target);
+      return;
+    }
+    const target = action.target as PortfolioSectionId;
+    if (VALID_SECTIONS.has(target)) {
+      navigateToSection(target, null);
+    }
   };
 
   const handleClearConversation = () => {
@@ -92,15 +146,26 @@ export function RecurzivShell() {
     setChatOpen(false);
   };
 
+  const activeSection: PortfolioSectionId = VALID_SECTIONS.has(route as PortfolioSectionId)
+    ? (route as PortfolioSectionId)
+    : 'home';
+
   const isBusy = isStreaming || speakingMessageId !== null;
   const activeToast = lastError || noticeText;
+
+  const sharedSectionActions = {
+    onNavigateSection: (sec: PortfolioSectionId) => navigateToSection(sec),
+    onOpenProject: openProjectDetail,
+    onAskAssistant: (prompt: string) => {
+      setInputValue('');
+      void sendMessage(prompt);
+    },
+  };
 
   return (
     <div className="relative z-10 flex h-full w-full flex-col lg:flex-row lg:gap-[14px] lg:p-[14px]">
       {/* LEFT PERSISTENT 3D STAGE HUD (~41.5% desktop / full-bleed mobile) */}
-      <LeftStageHud
-        onToggleMenu={() => showNotice('8-section portfolio navigation overlay arrives in Milestone C3.')}
-      />
+      <LeftStageHud onToggleMenu={() => setMenuOpen(true)} />
 
       {/* RIGHT COLUMN: Glass Container + Docked Bottom Chat Bar (~58.5% desktop) */}
       <div className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex flex-col lg:pointer-events-auto lg:static lg:h-full lg:w-[58.5%]">
@@ -127,21 +192,24 @@ export function RecurzivShell() {
           </span>
 
           {/* Scrollable Inner Viewport (#panel-scroll) */}
-          <main className="rz-scroll flex flex-1 flex-col overflow-y-auto px-5 py-5 pb-16 sm:px-8 sm:py-6 lg:pb-7">
-            {/* Top Utility Bar: Pulsing Cyan Dot + Live Coordinates & Clock Left, Session/Menu Controls Right */}
-            <header className="flex items-center justify-between gap-4 pb-5">
+          <main
+            ref={scrollRef}
+            className="rz-scroll flex flex-1 flex-col overflow-y-auto px-5 py-5 pb-16 sm:px-8 sm:py-6 lg:pb-7"
+          >
+            {/* Top Utility Bar: Pulsing Cyan Dot + Live Location & Clock Left, Session/Menu Controls Right */}
+            <header className="flex shrink-0 items-center justify-between gap-4 pb-3.5">
               <div className="rz-mono flex items-center gap-2 text-[10px] tracking-[0.15em] uppercase sm:text-[11px]">
                 <span className="h-[7px] w-[7px] rounded-full bg-[#00d4ff] shadow-[0_0_8px_#00d4ff]" />
                 <span className="text-[#697f9a]">{DEMO_STUDIO_HOME.locationLabel}</span>
                 <span className="text-[#00d4ff] tabular-nums">LOCAL {clockText}</span>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 {!chatOpen && messages.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setChatOpen(true)}
-                    className="rz-mono cursor-pointer rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-[9.5px] tracking-[0.14em] text-cyan-200 uppercase transition hover:border-cyan-300"
+                    className="rz-mono cursor-pointer rounded-full border border-cyan-400/45 bg-cyan-400/10 px-2.5 py-1 text-[9.5px] tracking-[0.14em] text-cyan-200 uppercase transition hover:border-cyan-300"
                   >
                     chat ({messages.length})
                   </button>
@@ -149,9 +217,9 @@ export function RecurzivShell() {
 
                 <button
                   type="button"
-                  onClick={() => showNotice('8-section portfolio navigation overlay arrives in Milestone C3.')}
-                  aria-label="Open menu"
-                  title="8-Section Navigation Overlay arrives in Milestone C3"
+                  onClick={() => setMenuOpen(true)}
+                  aria-label="Open portfolio navigation menu"
+                  title="Open 8-section navigation menu"
                   className="hidden h-9 w-9 cursor-pointer flex-col items-end justify-center gap-[5px] text-slate-300 transition hover:text-[#00d4ff] lg:flex"
                 >
                   <span className="h-[1px] w-6 bg-current" />
@@ -161,37 +229,67 @@ export function RecurzivShell() {
               </div>
             </header>
 
-            {chatOpen ? (
-              <ConversationThread
-                onBackToOverview={() => setChatOpen(false)}
-                onReplayVoice={(id, text) => void speakMessage(id, text)}
-                onStopVoice={stopVoiceOutput}
-                onRetryMessage={(prompt) => void sendMessage(prompt)}
-                onActionHint={handleActionHint}
-                onClearHistory={handleClearConversation}
-              />
-            ) : (
-              <>
-                {/* Section 1: Incoming Transmission Card (.rz-con-screen) */}
-                <IncomingTransmissionCard />
+            {/* Compact 8-Section Quick Navigation Rail */}
+            <PortfolioSectionTabs
+              activeSection={activeSection}
+              chatOpen={chatOpen}
+              onSelectSection={(sec) => navigateToSection(sec, null)}
+            />
 
-                {/* Section 2: Two-Line Studio Manifesto + Hairline Rule */}
-                <section className="mt-6 shrink-0 sm:mt-8" aria-label="Portfolio statement">
-                  <p className="text-[19px] leading-[1.35] font-normal tracking-[-0.01em] text-[#eef5fc] lowercase sm:text-[21px]">
-                    {DEMO_STUDIO_HOME.manifestoLine1}
-                  </p>
-                  <p className="rz-manifesto-cyan mt-0.5 text-[19px] leading-[1.35] font-semibold tracking-[-0.01em] lowercase sm:text-[21px]">
-                    {DEMO_STUDIO_HOME.manifestoLine2}
-                  </p>
-                </section>
+            {/* Main Glass Content View (Live AI Chat OR Selected Portfolio Section) */}
+            <div
+              key={chatOpen ? 'chat' : `${activeSection}-${selectedProjectId ?? 'list'}`}
+              className="flex flex-1 flex-col transition-opacity duration-200"
+            >
+              {chatOpen ? (
+                <ConversationThread
+                  onBackToOverview={() => setChatOpen(false)}
+                  onReplayVoice={(id, text) => void speakMessage(id, text)}
+                  onStopVoice={stopVoiceOutput}
+                  onRetryMessage={(prompt) => void sendMessage(prompt)}
+                  onActionHint={handleActionHint}
+                  onClearHistory={handleClearConversation}
+                />
+              ) : activeSection === 'home' ? (
+                <>
+                  <IncomingTransmissionCard
+                    onNavigateSection={(sec) => navigateToSection(sec, null)}
+                  />
 
-                {/* Hairline Divider + Suggested Questions (01–04) */}
-                <div className="mt-auto shrink-0 pt-6 sm:pt-8">
-                  <div className="h-px w-full bg-[#00d4ff]/12" />
-                  <SuggestedPrompts onSelectPrompt={handleSelectPrompt} />
-                </div>
-              </>
-            )}
+                  <section className="mt-5 shrink-0 sm:mt-7" aria-label="Portfolio statement">
+                    <p className="text-[18px] leading-[1.35] font-normal tracking-[-0.01em] text-[#eef5fc] lowercase sm:text-[20px]">
+                      {DEMO_STUDIO_HOME.manifestoLine1}
+                    </p>
+                    <p className="rz-manifesto-cyan mt-0.5 text-[18px] leading-[1.35] font-semibold tracking-[-0.01em] lowercase sm:text-[20px]">
+                      {DEMO_STUDIO_HOME.manifestoLine2}
+                    </p>
+                  </section>
+
+                  <div className="mt-auto shrink-0 pt-5 sm:pt-7">
+                    <div className="h-px w-full bg-[#00d4ff]/12" />
+                    <SuggestedPrompts onSelectPrompt={handleSelectPrompt} />
+                  </div>
+                </>
+              ) : activeSection === 'about' ? (
+                <AboutSection {...sharedSectionActions} />
+              ) : activeSection === 'education' ? (
+                <EducationSection {...sharedSectionActions} />
+              ) : activeSection === 'skills' ? (
+                <SkillsSection {...sharedSectionActions} />
+              ) : activeSection === 'projects' ? (
+                <ProjectsSection
+                  selectedProjectId={selectedProjectId}
+                  onSelectProject={setSelectedProjectId}
+                  onAskAboutProject={sharedSectionActions.onAskAssistant}
+                />
+              ) : activeSection === 'experience' ? (
+                <ExperienceSection {...sharedSectionActions} />
+              ) : activeSection === 'achievements' ? (
+                <AchievementsSection />
+              ) : (
+                <ContactSection {...sharedSectionActions} />
+              )}
+            </div>
           </main>
 
           {/* Subtle Non-Intrusive Notice / Error Banner */}
@@ -231,7 +329,7 @@ export function RecurzivShell() {
           onStop={stopAllActivity}
           onProfileClick={() => {
             if (messages.length > 0) setChatOpen(!chatOpen);
-            else showNotice('ask a question below or tap the microphone to start a live session.');
+            else showNotice('ask a question below or open any of the 8 sections above.');
           }}
           onMicClick={() => void toggleMicrophone()}
           isBusy={isBusy}
@@ -240,11 +338,11 @@ export function RecurzivShell() {
         />
       </div>
 
-      {/* Mobile Floating Chat Panel Toggle (root-level z-40) */}
+      {/* Mobile Floating Panel Toggle (root-level z-40) */}
       <button
         type="button"
         onClick={() => setMobilePanelOpen(!mobilePanelOpen)}
-        aria-label={mobilePanelOpen ? 'Close Assistant panel' : 'Open Assistant panel'}
+        aria-label={mobilePanelOpen ? 'Close Portfolio panel' : 'Open Portfolio panel'}
         className={`pointer-events-auto fixed right-4 bottom-[96px] z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border backdrop-blur-md transition lg:hidden ${
           mobilePanelOpen
             ? 'border-cyan-400/80 bg-[#05152b]/95 text-cyan-300 shadow-[0_0_20px_rgba(0,212,255,0.45)]'
@@ -253,6 +351,19 @@ export function RecurzivShell() {
       >
         {mobilePanelOpen ? <X className="h-5 w-5" /> : <MessageSquare className="h-4 w-4" />}
       </button>
+
+      {/* Full Translucent 8-Section Navigation Drawer Overlay */}
+      <PortfolioNavOverlay
+        open={menuOpen}
+        activeSection={activeSection}
+        chatCount={messages.length}
+        onClose={() => setMenuOpen(false)}
+        onSelectSection={(sec) => navigateToSection(sec, null)}
+        onOpenChat={() => {
+          setChatOpen(true);
+          setMobilePanelOpen(true);
+        }}
+      />
     </div>
   );
 }

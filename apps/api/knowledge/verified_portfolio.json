@@ -2,31 +2,112 @@
   "meta": {
     "assistant_name": "Abir's AI Portfolio Assistant",
     "pronouns": "she/her",
-    "policy": "Answer strictly using verified facts below. Never fabricate education, university, GPA, projects, technical skills, publications, achievements, certifications, contact addresses, or work history. Clearly state when details are marked [PENDING]."
+    "policy": "Answer strictly using verified facts below extracted from Abir Ounifi's public GitHub profile and repositories. Never fabricate GPA, graduation dates, unpublished code/results, awards, certifications, email addresses, or extra work history. Clearly identify pending fields as [PENDING]."
   },
   "verified_facts": {
-    "name": "Abir",
+    "name": "Abir Ounifi",
+    "first_name": "Abir",
     "pronouns": "she/her",
     "academic_status": "Final-year Biomedical Engineering student",
-    "internship_objective": "Seeking international internship opportunities with research laboratories, biomedical engineering teams, and healthcare technology organizations."
+    "institution": "Institut National des Technologies et des Sciences du Kef (INTeK), Université de Jendouba, Tunisia",
+    "location": "Tunisia",
+    "focus_pillars": ["AI/ML", "Medical Imaging", "Biomedical Signal Processing", "Embedded Systems"],
+    "internship_objective": "Seeking an international PFE (End-of-Studies) internship with research laboratories, biomedical engineering teams, and healthcare technology organizations.",
+    "github": "https://github.com/abirounifi",
+    "linkedin_supplied": "https://www.linkedin.com/in/abir-ounifi-403a44253",
+    "linkedin_on_github": "https://www.linkedin.com/in/ounifi-abir-403a44253"
   },
-  "portfolio_sections": [
-    { "id": "home", "label": "Home / Hero", "status": "verified_intro" },
-    { "id": "about", "label": "About", "status": "pending_details" },
-    { "id": "education", "label": "Education", "status": "pending_details" },
-    { "id": "skills", "label": "Technical Skills", "status": "pending_details" },
-    { "id": "projects", "label": "Projects", "status": "pending_github_and_details" },
-    { "id": "experience", "label": "Experience", "status": "pending_details" },
-    { "id": "achievements", "label": "Achievements & Certifications", "status": "pending_details" },
-    { "id": "contact", "label": "Contact", "status": "pending_details" }
+  "verified_experience": [
+    {
+      "role": "Summer Biomedical Engineering Intern",
+      "organization": "Medical Intensive Care Unit (MICU), M’hamed Bourguiba Regional Hospital, Kef, Tunisia",
+      "period": "June–July 2026",
+      "project": "SepsisDefender",
+      "summary": "Acquired physiological parameters from an EDAN multiparameter monitor via Ethernet, trained an XGBoost model on PhysioNet/CinC Challenge 2019 data (96.1% sensitivity at threshold 0.3854, honestly reporting 69.1% false-alarm rate), and built a Python clinical monitoring prototype."
+    }
   ],
-  "placeholder_sections": [
-    "about",
-    "education",
-    "skills",
-    "projects",
-    "experience",
-    "achievements",
-    "contact"
+  "verified_projects": [
+    {
+      "id": "sepsis-defender",
+      "title": "SepsisDefender (Sepsis-early-detection)",
+      "domain": "AI/ML & Clinical ICU",
+      "stack": ["Python", "XGBoost", "PhysioNet 2019", "EDAN Patient Monitor", "Ethernet"],
+      "highlights": "Hospital MICU internship project (June–July 2026); 96.1% sensitivity at 0.3854 threshold (69.1% false-alarm rate noted transparently); full Python codebase + setup photo."
+    },
+    {
+      "id": "smart-glass-rpi5",
+      "title": "Smart Glass for Blind People (Raspberry Pi 5)",
+      "domain": "Embedded AI & Assistive Technology",
+      "stack": ["Raspberry Pi 5", "Python", "YOLOv11", "OpenCV", "HC-SR04", "ADXL345"],
+      "highlights": "Reported ~22 FPS object detection, 92% (<1m) / 88% (2m) obstacle accuracy, ~0.45s/0.70s latency, ~5s fall alert; detailed README + prototype photo."
+    },
+    {
+      "id": "eye-mouse-eog",
+      "title": "Eye-Movement-Based Mouse Control System",
+      "domain": "Biomedical Signal Processing & STM32 Embedded",
+      "stack": ["EOG", "Ag/AgCl Electrodes", "AD620AN", "STM32F429I-DISC1", "Embedded C", "USB HID", "Python", "MediaPipe FaceMesh"],
+      "highlights": "INTeK PS4 project (2025–2026) exploring EOG acquisition/filtering + MediaPipe FaceMesh camera gaze fallback; full PDF report included."
+    },
+    {
+      "id": "carotid-ultrasound",
+      "title": "Carotid Ultrasound Image Processing",
+      "domain": "Medical Imaging",
+      "stack": ["Python", "OpenCV", "NumPy", "scikit-image", "Matplotlib", "Pillow", "Tkinter"],
+      "highlights": "Benchmarked Gaussian (PSNR 36.46 dB, SSIM 0.9615) vs Median (PSNR 34.64 dB, SSIM 0.9323), CNR 1.94, plus preliminary contour-based stenosis exploration."
+    },
+    {
+      "id": "heartnova-arduino",
+      "title": "HeartNova (Heart Rate & SpO2 Anomaly Detection)",
+      "domain": "Embedded Instrumentation",
+      "stack": ["Arduino UNO", "Embedded C/C++", "MAX30102", "I2C LCD", "Bluetooth HC-05"],
+      "highlights": "INTeK PS2 team project (2024–2025) with live BPM/SpO2 readout, Bluetooth transmission, LED/buzzer anomaly alerts, prototype photo, and PDF report."
+    },
+    {
+      "id": "mediagent-llm",
+      "title": "MediAgent (Multi-Agent Biomedical Assistant)",
+      "domain": "Biomedical AI / Multi-Agent LLM",
+      "stack": ["Python 3.11", "Streamlit", "LangChain", "Groq API (LLaMA 3.3)"],
+      "highlights": "Three collaborating agents for symptom analysis, medical retrieval, and structured health guidance."
+    },
+    {
+      "id": "medimaint-web",
+      "title": "MediMaint (Hospital Equipment Maintenance)",
+      "domain": "Clinical Engineering Web",
+      "stack": ["HTML5", "CSS3", "JavaScript"],
+      "highlights": "Hospital preventive maintenance scheduling across 6 clinical departments with rule-based risk heuristics on simulated data."
+    },
+    {
+      "id": "diabetes-matlab-svm",
+      "title": "Diabetes Prediction Application (MATLAB + SVM)",
+      "domain": "Medical ML",
+      "stack": ["MATLAB", "App Designer", "SVM", "Pima Indians Diabetes Dataset"],
+      "highlights": "INTeK PS1 team project (2024–2025) with interactive App Designer GUI and PDF report."
+    },
+    {
+      "id": "suture-ai",
+      "title": "SutureAI — Wound Detection & Planning",
+      "domain": "Medical Imaging / Deep Learning (README Summary)",
+      "stack": ["Encoder-Decoder", "CNN", "GRU", "LSTM", "Transformer"],
+      "highlights": "README summary notes 7 DL models compared on synthetic demo data (best F1: 83.2%); source code not yet published."
+    },
+    {
+      "id": "surgical-jetson",
+      "title": "Surgical Instrument Segmentation (Jetson Nano)",
+      "domain": "Edge Medical AI (README Summary)",
+      "stack": ["Lightweight Neural Networks", "NVIDIA Jetson Nano", "Endoscopic Imaging"],
+      "highlights": "Brief README concept summary targeting endoscopic segmentation on Jetson Nano; code not yet uploaded."
+    }
+  ],
+  "verified_skills": {
+    "ai_ml_imaging": ["Python", "XGBoost", "SVM", "YOLOv11", "OpenCV", "scikit-image", "MediaPipe FaceMesh", "LangChain", "Groq API (LLaMA 3.3)", "PSNR/SSIM/CNR"],
+    "signal_processing": ["EOG Biosignals", "Ag/AgCl Electrodes", "AD620AN Instrumentation Amplifier", "Analog/Digital Filtering", "PhysioNet Time-Series", "EDAN Ethernet Acquisition", "MAX30102 PPG"],
+    "embedded_systems": ["STM32F429I-DISC1", "STM32CubeMX", "STM32CubeIDE", "Embedded C/C++", "USB HID", "Raspberry Pi 5", "NVIDIA Jetson Nano", "Arduino UNO", "I2C", "UART", "HC-05 Bluetooth", "HC-SR04", "ADXL345"],
+    "scientific_web": ["MATLAB", "MATLAB App Designer", "NumPy", "Matplotlib", "Tkinter", "Streamlit", "HTML5", "CSS3", "JavaScript"]
+  },
+  "pending_fields": [
+    "Extended biography, availability dates, spoken languages",
+    "Exact diploma title, start/graduation dates, GPA, coursework list",
+    "Achievements, awards, certifications, publications",
+    "Direct email address, downloadable CV PDF, ORCID, canonical LinkedIn URL confirmation"
   ]
 }

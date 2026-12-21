@@ -87,6 +87,7 @@ interface ExperienceStoreState {
 
   // Navigation & Overlays
   route: PortfolioRoute;
+  selectedProjectId: string | null;
   menuOpen: boolean;
   mobilePanelOpen: boolean;
   infoPopoverOpen: boolean;
@@ -117,6 +118,7 @@ interface ExperienceStoreState {
   completePreloader: () => void;
   replayPreloader: () => void;
   setRoute: (route: PortfolioRoute) => void;
+  setSelectedProjectId: (projectId: string | null) => void;
   setMenuOpen: (open: boolean) => void;
   setMobilePanelOpen: (open: boolean) => void;
   setInfoPopoverOpen: (open: boolean) => void;
@@ -174,6 +176,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   preloaderRunId: 1,
 
   route: 'home',
+  selectedProjectId: null,
   menuOpen: false,
   mobilePanelOpen: false,
   infoPopoverOpen: false,
@@ -213,7 +216,8 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
       preloaderDone: false,
       preloaderRunId: s.preloaderRunId + 1,
     })),
-  setRoute: (route) => set({ route, menuOpen: false }),
+  setRoute: (route) => set({ route, menuOpen: false, chatOpen: false }),
+  setSelectedProjectId: (selectedProjectId) => set({ selectedProjectId }),
   setMenuOpen: (menuOpen) => set({ menuOpen }),
   setMobilePanelOpen: (mobilePanelOpen) => set({ mobilePanelOpen }),
   setInfoPopoverOpen: (infoPopoverOpen) => set({ infoPopoverOpen }),

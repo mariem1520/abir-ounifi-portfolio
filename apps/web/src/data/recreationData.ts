@@ -9,27 +9,27 @@ export interface SuggestedPromptItem {
  * Strictly zero fabricated universities, degrees, skills, projects, or achievements.
  */
 export const DEMO_STUDIO_HOME = {
-  locationLabel: 'BIOMEDICAL ENGINEERING · FINAL YEAR',
+  locationLabel: 'BIOMEDICAL ENGINEERING · INTEK TUNISIA',
   transmissionEyebrow: '▸ incoming transmission',
-  studioTitle: 'abir',
+  studioTitle: 'abir ounifi',
   phonetic: '/biomedical engineering/',
   definitionLine1: 'final-year biomedical engineering student',
-  definitionLine2: 'seeking international internship opportunities.',
+  definitionLine2: 'seeking an international pfe internship.',
   introSegments: [
-    { text: "i'm abir's ai assistant — ask me about her ", emphasis: false },
-    { text: 'background', emphasis: true },
-    { text: ', explore her ', emphasis: false },
-    { text: 'projects', emphasis: true },
-    { text: ', or ', emphasis: false },
-    { text: 'get in touch', emphasis: true },
-    { text: '.', emphasis: false },
+    { text: "i'm abir's ai assistant — ask me about her ", emphasis: false, target: undefined },
+    { text: 'background', emphasis: true, target: 'about' as const },
+    { text: ', explore her ', emphasis: false, target: undefined },
+    { text: 'projects', emphasis: true, target: 'projects' as const },
+    { text: ', or ', emphasis: false, target: undefined },
+    { text: 'get in touch', emphasis: true, target: 'contact' as const },
+    { text: '.', emphasis: false, target: undefined },
   ] as const,
-  manifestoLine1: 'engineered with clinical precision.',
-  manifestoLine2: 'built for international research & innovation.',
+  manifestoLine1: 'ai/ml, medical imaging, biosignals & embedded systems.',
+  manifestoLine2: 'engineered for clinical research & international impact.',
   askEyebrow: "ASK ABIR'S AI ASSISTANT",
-  inputPlaceholder: 'ask about abir’s background, skills, or projects...',
+  inputPlaceholder: 'ask about abir’s projects, sepsisdefender, smart glass, or skills...',
   disclaimer:
-    "abir's ai assistant — answers strictly from verified portfolio information; unverified details remain placeholders.",
+    "abir's ai assistant — grounded strictly in verified github & portfolio data; unverified details remain [pending].",
 } as const;
 
 export const DEMO_SUGGESTED_PROMPTS: readonly SuggestedPromptItem[] = [
@@ -41,12 +41,12 @@ export const DEMO_SUGGESTED_PROMPTS: readonly SuggestedPromptItem[] = [
   {
     id: 'prompt-02',
     index: '02',
-    text: 'tell me about abir’s education and technical skills',
+    text: 'tell me about sepsisdefender and her hospital icu internship',
   },
   {
     id: 'prompt-03',
     index: '03',
-    text: 'walk me through abir’s projects and research interests',
+    text: 'walk me through her embedded ai & signal processing projects',
   },
   {
     id: 'prompt-04',
