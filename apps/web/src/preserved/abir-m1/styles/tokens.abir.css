@@ -1,0 +1,38 @@
+:root {
+  /* Atmospheric Midnight Palette */
+  --bg-void: #040814;
+  --bg-midnight: #081126;
+  --bg-elevated: #0d1936;
+
+  /* Meta AI-Inspired Luminous Accent Spectrum */
+  --accent-cyan: #22d3ee;
+  --accent-cyan-bright: #67e8f9;
+  --accent-blue: #3b82f6;
+  --accent-sapphire: #2563eb;
+  --accent-violet: #8b5cf6;
+  --accent-pink: #ec4899;
+
+  /* Liquid Glassmorphism Surfaces */
+  --glass-bg: rgba(9, 17, 38, 0.56);
+  --glass-bg-elevated: rgba(15, 27, 58, 0.62);
+  --glass-bg-hover: rgba(23, 42, 86, 0.72);
+  --glass-border: rgba(142, 206, 255, 0.16);
+  --glass-border-strong: rgba(56, 217, 245, 0.42);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  /* Typography Ink */
+  --text-primary: #f8fafc;
+  --text-secondary: #a6b8d4;
+  --text-muted: #697d9d;
+
+  /* Typography Families */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii & Motion */
+  --radius-panel: 22px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}

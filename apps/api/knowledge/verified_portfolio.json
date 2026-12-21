@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "assistant_name": "Abir's AI Portfolio Assistant",
+    "policy": "Answer strictly using verified facts below. Never fabricate education, GPA, projects, technical skills, publications, or work history."
+  },
+  "verified_facts": {
+    "name": "Abir",
+    "academic_status": "Final-year Biomedical Engineering student",
+    "internship_objective": "Seeking international internship opportunities with research laboratories, biomedical engineering teams, and healthcare technology organizations."
+  },
+  "placeholder_sections": [
+    "about",
+    "education",
+    "skills",
+    "projects",
+    "research",
+    "experience",
+    "cv",
+    "contact"
+  ]
+}

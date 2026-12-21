@@ -1,0 +1,273 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--rz-void);
+    color: var(--rz-ink-primary);
+    font-family: var(--rz-font-sans);
+    overflow: hidden;
+  }
+}
+
+.rz-mono {
+  font-family: var(--rz-font-mono);
+}
+
+/* Main Right Translucent Dark-Glass Container (#info-panel) */
+.rz-info-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 15, 32, 0.72) 0%,
+    rgba(4, 10, 22, 0.78) 60%,
+    rgba(5, 11, 24, 0.80) 100%
+  );
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid var(--rz-panel-border);
+  border-radius: var(--rz-panel-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 212, 255, 0.08),
+    0 20px 60px -24px rgba(0, 0, 0, 0.85);
+}
+
+/* Recessed inner card surface (e.g. Incoming Transmission screen) */
+.rz-inner-card {
+  background: rgba(5, 14, 30, 0.62);
+  border: 1px solid rgba(0, 212, 255, 0.16);
+  border-radius: var(--rz-card-radius);
+  position: relative;
+}
+
+/* Subtle horizontal CRT scanlines verified on Recurziv's transmission card */
+.rz-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 212, 255, 0.025) 0px,
+    rgba(0, 212, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* Docked Chat Input Pill (#chat-row) */
+.rz-chat-dock {
+  background: rgba(4, 11, 24, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 rgba(0, 212, 255, 0.08),
+    0 0 24px -10px rgba(0, 212, 255, 0.28);
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+.rz-chat-dock:focus-within {
+  border-color: rgba(0, 212, 255, 0.65);
+  background: rgba(5, 14, 30, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 212, 255, 0.14),
+    0 0 28px -8px rgba(0, 212, 255, 0.45);
+}
+
+/* Interactive cyan-outlined pill button */
+.rz-pill-btn {
+  background: rgba(6, 17, 34, 0.56);
+  border: 1px solid rgba(0, 212, 255, 0.16);
+  transition:
+    border-color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease,
+    color 260ms ease;
+}
+
+.rz-pill-btn:hover,
+.rz-pill-btn.is-scanning {
+  border-color: rgba(0, 212, 255, 0.68);
+  background: rgba(0, 175, 225, 0.11);
+  box-shadow:
+    inset 0 0 18px -10px rgba(0, 212, 255, 0.42),
+    0 0 20px -8px rgba(0, 212, 255, 0.42);
+}
+
+.rz-pill-btn:hover .rz-pill-text,
+.rz-pill-btn.is-scanning .rz-pill-text {
+  color: #f4faff;
+}
+
+.rz-pill-btn:hover .rz-pill-idx,
+.rz-pill-btn.is-scanning .rz-pill-idx {
+  color: #00d4ff;
+}
+
+/* Corner HUD L-Brackets framing the desktop left 3D stage */
+.rz-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  border-color: var(--rz-bracket);
+}
+
+.rz-corner-tl {
+  top: 0;
+  left: 0;
+  border-top: 1px solid var(--rz-bracket);
+  border-left: 1px solid var(--rz-bracket);
+}
+
+.rz-corner-tr {
+  top: 0;
+  right: 0;
+  border-top: 1px solid var(--rz-bracket);
+  border-right: 1px solid var(--rz-bracket);
+}
+
+.rz-corner-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom: 1px solid var(--rz-bracket);
+  border-left: 1px solid var(--rz-bracket);
+}
+
+.rz-corner-br {
+  bottom: 0;
+  right: 0;
+  border-bottom: 1px solid var(--rz-bracket);
+  border-right: 1px solid var(--rz-bracket);
+}
+
+/* Custom Cyan Scrollbar with Arrow Endcaps matching Recurziv */
+.rz-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 212, 255, 0.45) rgba(0, 212, 255, 0.06);
+}
+
+.rz-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.rz-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 212, 255, 0.05);
+  border-radius: 9999px;
+  margin: 12px 0;
+}
+
+.rz-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(0, 212, 255, 0.72), rgba(0, 165, 220, 0.48));
+  border-radius: 9999px;
+  box-shadow: 0 0 8px rgba(0, 212, 255, 0.45);
+}
+
+.rz-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 212, 255, 0.9);
+}
+
+/* Preloader horizontal cyan light-beam glow */
+.rz-cyan-beam {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 212, 255, 0.45) 18%,
+    rgba(190, 248, 255, 0.98) 50%,
+    rgba(0, 212, 255, 0.45) 82%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 18px 2px rgba(0, 212, 255, 0.85),
+    0 0 48px 10px rgba(0, 195, 255, 0.45);
+}
+
+@keyframes rzPulseDot {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes rzCaretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rzOrbitSlow {
+  0% {
+    transform: translate(-50%, -50%) rotate(10deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(18deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(10deg);
+  }
+}
+
+@keyframes rzOrbitSlowReverse {
+  0% {
+    transform: translate(-50%, -50%) rotate(14deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(6deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(14deg);
+  }
+}
+
+.rz-pulse-dot {
+  animation: rzPulseDot 2.2s ease-in-out infinite;
+}
+
+.rz-tx-caret {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background-color: #00d4ff;
+  box-shadow: 0 0 10px rgba(0, 212, 255, 0.75);
+  animation: rzCaretBlink 1.05s steps(1) infinite;
+}
+
+.rz-orbit-cw {
+  animation: rzOrbitSlow 18s ease-in-out infinite;
+}
+
+.rz-orbit-ccw {
+  animation: rzOrbitSlowReverse 22s ease-in-out infinite;
+}
+
+.rz-manifesto-cyan {
+  color: #00d4ff;
+  text-shadow: 0 0 22px rgba(0, 212, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rz-pulse-dot,
+  .rz-tx-caret,
+  .rz-orbit-cw,
+  .rz-orbit-ccw {
+    animation: none;
+  }
+}

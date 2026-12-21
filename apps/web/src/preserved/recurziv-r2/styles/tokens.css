@@ -1,0 +1,34 @@
+:root {
+  /* Recurziv Reference Palette — Verified Deep Space & Electric Cyan */
+  --rz-void: #03050c;
+  --rz-preloader: #05060a;
+  --rz-panel-bg: rgba(5, 12, 26, 0.72);
+  --rz-panel-card-bg: rgba(6, 16, 34, 0.62);
+  --rz-panel-border: rgba(0, 212, 255, 0.19);
+  --rz-panel-border-hover: rgba(0, 212, 255, 0.62);
+  --rz-hairline: rgba(130, 200, 235, 0.12);
+  --rz-bracket: rgba(110, 195, 230, 0.30);
+
+  /* Signal Accents */
+  --rz-cyan: #00d4ff;
+  --rz-cyan-soft: #38d6f5;
+  --rz-cyan-dim: rgba(0, 212, 255, 0.14);
+  --rz-indigo-glow: #3b2d9f;
+  --rz-violet-glow: #5b2fc9;
+
+  /* Ink */
+  --rz-ink-primary: #f4f8fc;
+  --rz-ink-secondary: #8fa3bc;
+  --rz-ink-muted: #5a6d85;
+
+  /* Geometric Gothic Typography matching Recurziv's Century Gothic feel */
+  --rz-font-sans: 'Century Gothic', 'Jost', system-ui, -apple-system, sans-serif;
+  --rz-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Layout Proportions Verified from Live Reference */
+  --rz-outer-margin: 14px;
+  --rz-panel-radius: 18px;
+  --rz-card-radius: 12px;
+  --rz-dock-gap: 10px;
+  --rz-dock-height: 49px;
+}

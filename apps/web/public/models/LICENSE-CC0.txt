@@ -1,0 +1,25 @@
+3D Head & Bust Assets Provenance & License (CC0 1.0 Public Domain)
+==================================================================
+
+1. `demo-head-cc0.glb` (Preserved from Recurziv Recreation Milestone R1.5)
+2. `abir-feminine-bust-cc0.glb` (Preserved Milestone A1 — Feminine Holographic Digital Human)
+3. `abir-abstract-topology-cc0.json` (Feminine Abstract Digital Intelligence Prototypes P1/P2/P3 — pure textureless, skinless, hairless geometric line/node/streamline topology derived from the same CC0 MakeHuman/MPFB adult female base surface)
+
+Source Derivation:
+- Both assets are derived from the MakeHuman / MPFB (MakeHuman Plugin for Blender)
+  adult female base mesh published as `mpfb.glb` in the open-source TalkingHead
+  repository (https://github.com/met4citizen/TalkingHead).
+- MakeHuman core graphical assets, base topologies, eyes, teeth, tongue, brows,
+  lashes, and system textures are dedicated to the public domain under
+  Creative Commons Zero 1.0 Universal (CC0 1.0):
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+Modifications Applied for `abir-feminine-bust-cc0.glb`:
+- Extracted adult female head, slender neck, and upper shoulders (`FemaleBustSkin`),
+  realistic 3D eyeballs (`FemaleEyes`), thinned 3D brows & lashes (`FemaleBrows`,
+  `FemaleLashes`), alpha-mapped dark hair (`FemaleHair`), and oral interior
+  (`FemaleTeeth`, `FemaleTongue`), removing lower body and clothing.
+- Added a dedicated feature-preserving QEM-decimated holographic overlay sub-mesh
+  (`HolographicOverlay`, 2,300 variable-density triangles) sharing 34 synchronized
+  ARKit & Oculus Viseme GPU morph targets.
+- Resized and compressed embedded textures for desktop & mobile WebGL performance.
