@@ -24,7 +24,7 @@ export function PortfolioSectionTabs({
   return (
     <nav
       aria-label="Portfolio sections"
-      className="rz-scroll -mx-1 mb-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-2 lg:flex-wrap lg:overflow-visible lg:pb-1"
+      className="rz-scroll -mx-1 mb-4 flex shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-2 md:flex-wrap md:overflow-visible md:pb-1"
     >
       {PORTFOLIO_NAV_ITEMS.map((item) => {
         const isActive = !chatOpen && activeSection === item.id;

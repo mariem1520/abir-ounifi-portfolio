@@ -3,7 +3,13 @@ import { create } from 'zustand';
 export type AssistantHudState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
 export type AudioEnergySource = 'none' | 'live-audio' | 'simulated';
 export type MicStatus = 'idle' | 'requesting' | 'listening' | 'denied' | 'unsupported' | 'error';
-export type TtsSyncMode = 'idle' | 'live-fft' | 'browser-fallback' | 'muted' | 'unavailable';
+export type TtsSyncMode =
+  | 'idle'
+  | 'viseme-fft'
+  | 'audio-fft'
+  | 'browser-fallback'
+  | 'muted'
+  | 'unavailable';
 
 export type AvatarVariant =
   | 'p1-lattice'
@@ -37,7 +43,7 @@ export interface ConversationMessage {
   provider?: string;
   fallback?: boolean;
   actions?: AssistantActionHint[];
-  voiceMode?: 'live-fft' | 'browser-fallback' | 'text-only';
+  voiceMode?: 'viseme-fft' | 'audio-fft' | 'browser-fallback' | 'text-only';
   voiceLabel?: string;
   error?: boolean;
   timestamp: number;

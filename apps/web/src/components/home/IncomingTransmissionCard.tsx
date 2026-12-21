@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEMO_STUDIO_HOME } from '../../data/recreationData';
 import type { PortfolioSectionId } from '../../data/abirPortfolioData';
+import { useExperienceStore } from '../../store/useExperienceStore';
 
 interface IncomingTransmissionCardProps {
   onNavigateSection?: (section: PortfolioSectionId) => void;
@@ -12,12 +13,17 @@ interface IncomingTransmissionCardProps {
  * allowing visitors to jump straight to About, Projects, or Contact.
  */
 export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmissionCardProps) {
+  const reducedMotion = useExperienceStore((s) => s.reducedMotion);
   const [cursorOn, setCursorOn] = useState(true);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setCursorOn(true);
+      return;
+    }
     const id = window.setInterval(() => setCursorOn((v) => !v), 530);
     return () => window.clearInterval(id);
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <section
@@ -42,7 +48,7 @@ export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmis
       <div className="rz-scanlines pointer-events-none absolute inset-0" aria-hidden="true" />
 
       {/* Foreground Copy */}
-      <div className="relative z-10 max-w-[490px]">
+      <div className="relative z-10 max-w-[515px]">
         <p className="rz-mono text-[10px] tracking-[0.18em] text-[#00d4ff]/85 lowercase sm:text-[10.5px]">
           {DEMO_STUDIO_HOME.transmissionEyebrow}
         </p>
@@ -63,24 +69,39 @@ export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmis
         </p>
 
         <p className="mt-4 text-[13px] leading-[1.58] text-[#7c92ad] lowercase sm:text-[13.5px]">
-          {DEMO_STUDIO_HOME.introSegments.map((seg, i) =>
-            seg.emphasis && seg.target && onNavigateSection ? (
-              <button
-                key={i}
-                type="button"
-                onClick={() => onNavigateSection(seg.target!)}
-                className="cursor-pointer font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
-              >
-                {seg.text}
-              </button>
-            ) : seg.emphasis ? (
-              <span key={i} className="font-medium text-[#00d4ff]">
-                {seg.text}
-              </span>
-            ) : (
-              <span key={i}>{seg.text}</span>
-            ),
-          )}
+          i&apos;m abir&apos;s ai assistant — ask me about her{' '}
+          <span className="whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => onNavigateSection?.('about')}
+              className="inline cursor-pointer rounded-sm font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
+            >
+              background
+            </button>
+            ,
+          </span>{' '}
+          explore her{' '}
+          <span className="whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => onNavigateSection?.('projects')}
+              className="inline cursor-pointer rounded-sm font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
+            >
+              projects
+            </button>
+            ,
+          </span>{' '}
+          or{' '}
+          <span className="whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => onNavigateSection?.('contact')}
+              className="inline cursor-pointer rounded-sm font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
+            >
+              get in touch
+            </button>
+            .
+          </span>
           <span
             aria-hidden="true"
             className={`ml-1 inline-block h-[13px] w-[7px] translate-y-[2px] bg-[#00d4ff] transition-opacity duration-100 ${

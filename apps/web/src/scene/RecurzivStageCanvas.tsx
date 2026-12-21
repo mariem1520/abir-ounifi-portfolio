@@ -8,7 +8,10 @@ import { PrototypeContourConstellation } from './avatar/abstract/PrototypeContou
 import { PrototypeFilamentVortex } from './avatar/abstract/PrototypeFilamentVortex';
 import { preloadAbstractTopology } from './avatar/abstract/useAbstractTopology';
 import { PrototypeNeuralAura } from './avatar/neural-aura/PrototypeNeuralAura';
-import { preloadNeuralAuraData } from './avatar/neural-aura/useNeuralAuraData';
+import {
+  preloadNeuralAuraData,
+  preloadNeuralAuraSpeechMorphs,
+} from './avatar/neural-aura/useNeuralAuraData';
 import { useExperienceStore } from '../store/useExperienceStore';
 
 function supportsWebGL(): boolean {
@@ -41,6 +44,9 @@ export function RecurzivStageCanvas() {
       // Handled gracefully inside hook
     });
     preloadNeuralAuraData().catch(() => {
+      // Handled gracefully inside hook
+    });
+    preloadNeuralAuraSpeechMorphs().catch(() => {
       // Handled gracefully inside hook
     });
   }, []);

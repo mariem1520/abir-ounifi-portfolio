@@ -263,11 +263,30 @@
   text-shadow: 0 0 22px rgba(0, 212, 255, 0.28);
 }
 
+/* Crisp accessible keyboard focus ring across all interactive elements */
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid rgba(0, 212, 255, 0.85);
+  outline-offset: 2px;
+}
+
+input:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rz-pulse-dot,
   .rz-tx-caret,
   .rz-orbit-cw,
   .rz-orbit-ccw {
     animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

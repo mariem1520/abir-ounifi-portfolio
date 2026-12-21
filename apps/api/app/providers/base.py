@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 
@@ -44,6 +44,8 @@ class TTSResult:
     media_type: str
     provider_id: str
     voice_name: str
+    timing_mode: str = "none"  # "word-viseme" | "none"
+    visemes: list[dict] = field(default_factory=list)
 
 
 class TTSProvider(ABC):

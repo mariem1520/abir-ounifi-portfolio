@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useExperienceStore } from '../../../store/useExperienceStore';
-import { useNeuralAuraData, type NeuralAuraGeometryData } from './useNeuralAuraData';
+import {
+  useNeuralAuraData,
+  useNeuralAuraSpeechMorphs,
+  type NeuralAuraGeometryData,
+  type NeuralAuraSpeechMorphData,
+} from './useNeuralAuraData';
+import { evaluateSpeechArticulationTargets } from './speechArticulation';
 import { NeuralAuraStateField } from './NeuralAuraStateField';
 import {
   P4_BOKEH_FRAG,
@@ -13,37 +19,26 @@ import {
   P4_CLOUD_VERT,
   P4_HOLLOW_VEIL_FRAG,
   P4_HOLLOW_VEIL_VERT,
+  P4_LIP_CONTOUR_FRAG,
+  P4_LIP_CONTOUR_VERT,
   P4_STREAM_FRAG,
   P4_STREAM_VERT,
   P4_SURFACE_EDGE_FRAG,
   P4_SURFACE_EDGE_VERT,
 } from './neuralAuraShaders';
 
-/**
- * Cleanly separates real Web Audio API FFT energy (`audioEnergySource === 'live-audio'`)
- * from simulated preview cadence (only used during manual state inspection or non-FFT fallback).
- */
-function resolveNeuralAuraSpeechActivity(
-  speakBlend: number,
-  listenBlend: number,
-  externalAudioEnergy: number,
-  audioEnergySource: 'none' | 'live-audio' | 'simulated',
-  elapsedSec: number,
-): { visualEnergy: number; isLiveAudioSynced: boolean } {
-  if (audioEnergySource === 'live-audio' && externalAudioEnergy > 0.001) {
-    return {
-      visualEnergy: THREE.MathUtils.clamp(externalAudioEnergy, 0, 1),
-      isLiveAudioSynced: true,
-    };
+function unpackSparseMorph(sparse: number[] | undefined, vertexCount: number): Float32Array {
+  const out = new Float32Array(vertexCount * 3);
+  if (!sparse || sparse.length < 4) return out;
+  for (let i = 0; i < sparse.length; i += 4) {
+    const idx = sparse[i];
+    if (idx >= 0 && idx < vertexCount) {
+      out[idx * 3] = sparse[i + 1];
+      out[idx * 3 + 1] = sparse[i + 2];
+      out[idx * 3 + 2] = sparse[i + 3];
+    }
   }
-  if (listenBlend > 0.02) {
-    return { visualEnergy: 0, isLiveAudioSynced: false };
-  }
-  if (speakBlend <= 0.01) {
-    return { visualEnergy: 0, isLiveAudioSynced: false };
-  }
-  const simulated = 0.42 + 0.34 * Math.sin(elapsedSec * 7.4) + 0.24 * Math.cos(elapsedSec * 11.8);
-  return { visualEnergy: simulated, isLiveAudioSynced: false };
+  return out;
 }
 
 function buildChordLineGeometry(positions: number[], chordPairs: number[], seedStart: number): THREE.BufferGeometry {
@@ -83,7 +78,10 @@ function buildChordLineGeometry(positions: number[], chordPairs: number[], seedS
   return geo;
 }
 
-function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
+function buildNeuralAuraGeometries(
+  data: NeuralAuraGeometryData,
+  morphs: NeuralAuraSpeechMorphData | null,
+) {
   const { positions, edges, triangles, salience, dissolve, cortex, mouthWeight } = data.surface;
   const vCount = positions.length / 3;
 
@@ -95,6 +93,12 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   };
   for (let i = 0; i < vCount; i++) seeds[i] = rand();
 
+  // Unpack isolated CC0 anatomical viseme morph targets (defaults safely to zero vectors before load)
+  const surfOpen = unpackSparseMorph(morphs?.surfaceSparse.open, vCount);
+  const surfRound = unpackSparseMorph(morphs?.surfaceSparse.round, vCount);
+  const surfSpread = unpackSparseMorph(morphs?.surfaceSparse.spread, vCount);
+  const surfClose = unpackSparseMorph(morphs?.surfaceSparse.closed, vCount);
+
   // 1. Dissolving Variable-Density Profile Lattice
   const edgeGeo = new THREE.BufferGeometry();
   edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -103,18 +107,34 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   edgeGeo.setAttribute('aCortex', new THREE.Float32BufferAttribute(cortex, 1));
   edgeGeo.setAttribute('aMouth', new THREE.Float32BufferAttribute(mouthWeight, 1));
   edgeGeo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+  edgeGeo.setAttribute('aMorphOpen', new THREE.BufferAttribute(surfOpen, 3));
+  edgeGeo.setAttribute('aMorphRound', new THREE.BufferAttribute(surfRound, 3));
+  edgeGeo.setAttribute('aMorphSpread', new THREE.BufferAttribute(surfSpread, 3));
+  edgeGeo.setAttribute('aMorphClose', new THREE.BufferAttribute(surfClose, 3));
   edgeGeo.setIndex(edges);
 
-  // 2. Whisper-Subtle Dark Hollow Fresnel Veil
+  // 1B. Delicate Neural Lip Contour Filigree (pure lines from existing CC0 topology)
+  const lipContourGeo = new THREE.BufferGeometry();
+  lipContourGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  lipContourGeo.setAttribute('aMorphOpen', new THREE.BufferAttribute(surfOpen, 3));
+  lipContourGeo.setAttribute('aMorphRound', new THREE.BufferAttribute(surfRound, 3));
+  lipContourGeo.setAttribute('aMorphSpread', new THREE.BufferAttribute(surfSpread, 3));
+  lipContourGeo.setAttribute('aMorphClose', new THREE.BufferAttribute(surfClose, 3));
+  lipContourGeo.setIndex(morphs?.lipEdges ?? []);
+
+  // 2. Whisper-Subtle Dark Hollow Fresnel Veil (synchronized with lower-jaw morphs)
   const veilGeo = new THREE.BufferGeometry();
   veilGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  veilGeo.setAttribute('aMorphOpen', new THREE.BufferAttribute(surfOpen, 3));
+  veilGeo.setAttribute('aMorphRound', new THREE.BufferAttribute(surfRound, 3));
+  veilGeo.setAttribute('aMorphSpread', new THREE.BufferAttribute(surfSpread, 3));
+  veilGeo.setAttribute('aMorphClose', new THREE.BufferAttribute(surfClose, 3));
   veilGeo.setIndex(triangles);
   veilGeo.computeVertexNormals();
 
   // 3. Dual-Tone Internal Synaptic Chords (Cyan/Sapphire + Warm Amber-Gold Cortex Firing)
   const cyanChordGeo = buildChordLineGeometry(positions, data.cyanChords, 55109);
 
-  // Append 14 long delicate spatial rays shooting gracefully from the cortex/face out into obsidian space (Ref 1!)
   const extraRayPos: number[] = [];
   const extraRayAlong: number[] = [];
   const extraRayPhase: number[] = [];
@@ -154,10 +174,15 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   amberChordGeo.setAttribute('aAlong', new THREE.BufferAttribute(mergedAlong, 1));
   amberChordGeo.setAttribute('aPhase', new THREE.BufferAttribute(mergedPhase, 1));
 
-  // 4. Dissolving & Reforming Cosmic Surface Cloud
+  // 4. Dissolving & Reforming Cosmic Surface Cloud (synchronized with CC0 viseme morphs)
   const cloudCount = data.cloud.positions.length / 3;
   const cloudSeeds = new Float32Array(cloudCount);
   for (let i = 0; i < cloudCount; i++) cloudSeeds[i] = rand();
+
+  const cloudOpen = unpackSparseMorph(morphs?.cloudSparse.open, cloudCount);
+  const cloudRound = unpackSparseMorph(morphs?.cloudSparse.round, cloudCount);
+  const cloudSpread = unpackSparseMorph(morphs?.cloudSparse.spread, cloudCount);
+  const cloudClose = unpackSparseMorph(morphs?.cloudSparse.closed, cloudCount);
 
   const cloudGeo = new THREE.BufferGeometry();
   cloudGeo.setAttribute('position', new THREE.Float32BufferAttribute(data.cloud.positions, 3));
@@ -167,8 +192,12 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   cloudGeo.setAttribute('aRole', new THREE.Float32BufferAttribute(data.cloud.role, 1));
   cloudGeo.setAttribute('aMouth', new THREE.Float32BufferAttribute(data.cloud.mouthWeight, 1));
   cloudGeo.setAttribute('aSeed', new THREE.BufferAttribute(cloudSeeds, 1));
+  cloudGeo.setAttribute('aMorphOpen', new THREE.BufferAttribute(cloudOpen, 3));
+  cloudGeo.setAttribute('aMorphRound', new THREE.BufferAttribute(cloudRound, 3));
+  cloudGeo.setAttribute('aMorphSpread', new THREE.BufferAttribute(cloudSpread, 3));
+  cloudGeo.setAttribute('aMorphClose', new THREE.BufferAttribute(cloudClose, 3));
 
-  // 5. 44 Multi-Scale Organic Flowing Neural Filaments Streaming Behind Occiput & Neck (Ref 1 + Ref 2!)
+  // 5. 44 Multi-Scale Organic Flowing Neural Filaments Streaming Behind Occiput & Neck
   const strandCount = 44;
   const segsPerStrand = 30;
   const stPos: number[] = [];
@@ -181,10 +210,8 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   for (let st = 0; st < strandCount; st++) {
     const f = st / (strandCount - 1);
     const y0 = -1.36 + f * 2.24;
-    // Anchor organically along rear cranium, cognitive cortex edge, temple, ear & slender neck
     const z0 = -0.32 - rand() * 0.48;
     const x0 = (rand() - 0.5) * 0.86;
-    // Varied organic reach: mix of sweeping long gossamer trails & delicate mid-range whispers
     const len = 1.45 + rand() * 1.90;
     const isAmber = f > 0.38 && f < 0.90 && rand() < 0.32 ? 1.0 : 0.0;
     const arcLift = (f - 0.45) * 0.42;
@@ -216,7 +243,7 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   streamGeo.setAttribute('aIsAmber', new THREE.Float32BufferAttribute(stAmber, 1));
   streamGeo.setIndex(stIdx);
 
-  // 6. Deep-Space Parallax Peripheral Neural Web (adds refined 3D spatial depth on cursor movement!)
+  // 6. Deep-Space Parallax Peripheral Neural Web
   const periNodes: THREE.Vector3[] = [];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2 + rand() * 0.35;
@@ -246,7 +273,7 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   peripheralWebGeo.setAttribute('position', new THREE.Float32BufferAttribute(periPos, 3));
   peripheralWebGeo.setAttribute('color', new THREE.Float32BufferAttribute(periCol, 3));
 
-  // 7. Cinematic Layered Depth-of-Field Bokeh Orbs (74 restrained cyan & warm amber floating spheres)
+  // 7. Cinematic Layered Depth-of-Field Bokeh Orbs
   const bokehCount = 74;
   const bPos = new Float32Array(bokehCount * 3);
   const bSize = new Float32Array(bokehCount);
@@ -258,7 +285,6 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
     bPos[i * 3] = Math.cos(angle) * rad * 1.05;
     bPos[i * 3 + 1] = -1.65 + rand() * 3.15;
     bPos[i * 3 + 2] = -1.85 + rand() * 3.15;
-    // Mix of subtle medium bokeh and rare foreground luminous orbs
     bSize[i] = rand() > 0.82 ? 0.64 + rand() * 0.44 : 0.24 + rand() * 0.32;
     bPhase[i] = rand() * 12.0;
     bAmber[i] = rand() < 0.34 ? 1.0 : 0.0;
@@ -271,6 +297,7 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
 
   return {
     edgeGeo,
+    lipContourGeo,
     veilGeo,
     cyanChordGeo,
     amberChordGeo,
@@ -280,21 +307,20 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
     bokehGeo,
     cloudCount,
     bokehCount,
+    hasLipEdges: (morphs?.lipEdges?.length ?? 0) > 0,
   };
 }
 
 /**
- * PROTOTYPE P4 — "NEURAL AURA"
- * Isolated synthesis combining both newly supplied visual references:
- * - Sculptural translucent feminine profile crafted from variable-density cyan/sapphire neural wireframe
- * - Restrained warm golden-amber synaptic firing network & luminous frontal cognitive cortex
- * - Organic posterior cranium dissolution into cosmic stardust particles & 36 flowing neural filaments
- * - Layered cinematic depth-of-field cyan & amber bokeh orbs with smooth cursor parallax
- * - Full 5-state interactive choreography (IDLE, LISTENING, THINKING, SPEAKING, ERROR)
+ * PROTOTYPE P4 — "NEURAL AURA" (Provisional Default Agent)
+ * Preserves 100% of P4's approved abstract feminine digital intelligence identity while adding
+ * Milestone C4 organic 4-viseme CC0 neural speech articulation synchronized in real time to
+ * TTS WordBoundary visemes + multi-band Web Audio API FFT analysis.
  */
 export function PrototypeNeuralAura() {
   const { size, viewport } = useThree();
   const data = useNeuralAuraData();
+  const speechMorphs = useNeuralAuraSpeechMorphs();
 
   const rootRef = useRef<THREE.Group>(null);
   const pivotRef = useRef<THREE.Group>(null);
@@ -304,12 +330,13 @@ export function PrototypeNeuralAura() {
   const eyeSparkRRef = useRef<THREE.Mesh>(null);
 
   const blends = useRef({ listen: 0, think: 0, speak: 0, error: 0 });
+  const visemeSmooth = useRef({ open: 0, round: 0, spread: 0, closed: 0, energy: 0, highBand: 0 });
   const blinkTimer = useRef(2.8);
   const blinkProg = useRef(0);
 
   const built = useMemo(() => {
     if (!data) return null;
-    const geos = buildNeuralAuraGeometries(data);
+    const geos = buildNeuralAuraGeometries(data, speechMorphs);
 
     const baseUniforms = () => ({
       uTime: { value: 0 },
@@ -320,12 +347,28 @@ export function PrototypeNeuralAura() {
       uVisualEnergy: { value: 0 },
     });
 
+    const visemeUniforms = () => ({
+      uVisemeOpen: { value: 0 },
+      uVisemeRound: { value: 0 },
+      uVisemeSpread: { value: 0 },
+      uVisemeClose: { value: 0 },
+    });
+
     const pixelRatio = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio, 1.75) : 1;
 
     const edgeMat = new THREE.ShaderMaterial({
       vertexShader: P4_SURFACE_EDGE_VERT,
       fragmentShader: P4_SURFACE_EDGE_FRAG,
-      uniforms: { ...baseUniforms(), uOpacityScale: { value: 0.74 } },
+      uniforms: { ...baseUniforms(), ...visemeUniforms(), uOpacityScale: { value: 0.74 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const lipMat = new THREE.ShaderMaterial({
+      vertexShader: P4_LIP_CONTOUR_VERT,
+      fragmentShader: P4_LIP_CONTOUR_FRAG,
+      uniforms: { ...baseUniforms(), ...visemeUniforms(), uHighBand: { value: 0 } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -352,7 +395,7 @@ export function PrototypeNeuralAura() {
     const cloudMat = new THREE.ShaderMaterial({
       vertexShader: P4_CLOUD_VERT,
       fragmentShader: P4_CLOUD_FRAG,
-      uniforms: { ...baseUniforms(), uPixelRatio: { value: pixelRatio } },
+      uniforms: { ...baseUniforms(), ...visemeUniforms(), uPixelRatio: { value: pixelRatio } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -386,13 +429,12 @@ export function PrototypeNeuralAura() {
     const veilMat = new THREE.ShaderMaterial({
       vertexShader: P4_HOLLOW_VEIL_VERT,
       fragmentShader: P4_HOLLOW_VEIL_FRAG,
-      uniforms: { uThink: { value: 0 }, uError: { value: 0 } },
+      uniforms: { uSpeak: { value: 0 }, uThink: { value: 0 }, uError: { value: 0 }, ...visemeUniforms() },
       transparent: true,
       depthWrite: false,
       side: THREE.FrontSide,
     });
 
-    // Subtle luminous ice-cyan ocular starlight whisper (no cartoonish target rings!)
     const eyeSparkMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#c8f9ff'),
       transparent: true,
@@ -412,6 +454,7 @@ export function PrototypeNeuralAura() {
     return {
       ...geos,
       edgeMat,
+      lipMat,
       cyanChordMat,
       amberChordMat,
       cloudMat,
@@ -421,12 +464,13 @@ export function PrototypeNeuralAura() {
       eyeSparkMat,
       peripheralWebMat,
     };
-  }, [data]);
+  }, [data, speechMorphs]);
 
   useEffect(() => {
     return () => {
       if (!built) return;
       built.edgeGeo.dispose();
+      built.lipContourGeo.dispose();
       built.veilGeo.dispose();
       built.cyanChordGeo.dispose();
       built.amberChordGeo.dispose();
@@ -435,6 +479,7 @@ export function PrototypeNeuralAura() {
       built.peripheralWebGeo.dispose();
       built.bokehGeo.dispose();
       built.edgeMat.dispose();
+      built.lipMat.dispose();
       built.cyanChordMat.dispose();
       built.amberChordMat.dispose();
       built.cloudMat.dispose();
@@ -450,30 +495,37 @@ export function PrototypeNeuralAura() {
     if (!built) return;
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    const { pointer, assistantState, reducedMotion, audioEnergy, audioEnergySource, qualityTier } =
-      useExperienceStore.getState();
+    const { pointer, assistantState, reducedMotion, qualityTier } = useExperienceStore.getState();
 
     blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
     blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
-    blends.current.speak = THREE.MathUtils.lerp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, dt * 5.5);
+    blends.current.speak = THREE.MathUtils.lerp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, dt * 6.0);
     blends.current.error = THREE.MathUtils.lerp(blends.current.error, assistantState === 'error' ? 1 : 0, dt * 4.5);
 
     const { listen, think, speak, error } = blends.current;
-    const { visualEnergy } = resolveNeuralAuraSpeechActivity(
-      speak,
-      listen,
-      audioEnergy,
-      audioEnergySource,
-      t,
-    );
 
-    // Quality-tier adaptive particle density for smooth desktop & mobile frame rates
+    // Evaluate real-time viseme + 3-band Web Audio FFT targets with smooth asymmetric attack/release
+    const targetVis = evaluateSpeechArticulationTargets(speak, listen, t);
+    const v = visemeSmooth.current;
+    const smoothLerp = (cur: number, dst: number) => {
+      const rate = dst > cur ? 18.0 : 12.5;
+      return THREE.MathUtils.lerp(cur, dst, Math.min(1, dt * rate));
+    };
+    const motionScale = reducedMotion ? 0.35 : 1.0;
+    v.open = smoothLerp(v.open, targetVis.open * motionScale);
+    v.round = smoothLerp(v.round, targetVis.round * motionScale);
+    v.spread = smoothLerp(v.spread, targetVis.spread * motionScale);
+    v.closed = smoothLerp(v.closed, targetVis.closed * motionScale);
+    v.energy = smoothLerp(v.energy, targetVis.energy);
+    v.highBand = smoothLerp(v.highBand, targetVis.highBand);
+
+    // Quality-tier adaptive particle density
     const cloudRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.72 : 0.45;
     const bokehRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.65 : 0.35;
     built.cloudGeo.setDrawRange(0, Math.floor(built.cloudCount * cloudRatio));
     built.bokehGeo.setDrawRange(0, Math.floor(built.bokehCount * bokehRatio));
 
-    // 1. Responsive heroic framing on left ~41.5% desktop stage & centered mobile hero
+    // 1. Responsive heroic framing
     if (rootRef.current) {
       const isDesktop = size.width >= 1024;
       const targetX = isDesktop ? -viewport.width * 0.272 : 0.02;
@@ -488,14 +540,15 @@ export function PrototypeNeuralAura() {
       rootRef.current.scale.setScalar(THREE.MathUtils.lerp(rootRef.current.scale.x, baseScale, dt * 5));
     }
 
-    // 2. Sculptural 3/4-profile feminine poise echoing both supplied references + smooth cursor tracking
+    // 2. Sculptural 3/4-profile feminine poise + subtle energy-coupled conversational head micro-motion
     if (pivotRef.current) {
       const isDesktop = size.width >= 1024;
       const baseYaw = isDesktop ? 1.06 : 0.78;
       const idleY = reducedMotion ? 0 : Math.sin(t * 0.42) * 0.055;
       const idleX = reducedMotion ? 0 : Math.cos(t * 0.34) * 0.018;
+      const speakMicroPitch = reducedMotion ? 0 : speak * (v.energy * 0.032 - 0.01) * Math.sin(t * 2.1);
       const targetYaw = baseYaw + (reducedMotion ? 0 : pointer.x * 0.28 + idleY);
-      const targetPitch = (reducedMotion ? 0 : -pointer.y * 0.15 + idleX) + listen * 0.04 + speak * Math.sin(t * 3.1) * 0.02;
+      const targetPitch = (reducedMotion ? 0 : -pointer.y * 0.15 + idleX) + listen * 0.04 + speakMicroPitch;
       const targetRoll = think * (0.042 + Math.sin(t * 0.85) * 0.014);
 
       pivotRef.current.rotation.y = THREE.MathUtils.lerp(pivotRef.current.rotation.y, targetYaw, dt * 3.6);
@@ -503,7 +556,7 @@ export function PrototypeNeuralAura() {
       pivotRef.current.rotation.z = THREE.MathUtils.lerp(pivotRef.current.rotation.z, targetRoll, dt * 3.0);
     }
 
-    // 3. Subtle depth-of-field bokeh & peripheral deep-space neural web parallax responding to cursor
+    // 3. Depth-of-field bokeh & peripheral neural web parallax
     if (bokehRef.current) {
       const px = reducedMotion ? 0 : -pointer.x * 0.18;
       const py = reducedMotion ? 0 : -pointer.y * 0.12;
@@ -516,10 +569,10 @@ export function PrototypeNeuralAura() {
       peripheralWebRef.current.position.x = THREE.MathUtils.lerp(peripheralWebRef.current.position.x, wx, dt * 2.2);
       peripheralWebRef.current.position.y = THREE.MathUtils.lerp(peripheralWebRef.current.position.y, wy, dt * 2.2);
       peripheralWebRef.current.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.12) * 0.12;
-      built.peripheralWebMat.opacity = 0.14 + think * 0.14 + listen * 0.08;
+      built.peripheralWebMat.opacity = 0.14 + think * 0.14 + listen * 0.08 + speak * v.energy * 0.08;
     }
 
-    // 4. Whisper-delicate ocular starlight blink
+    // 4. Delicate ocular starlight blink
     blinkTimer.current -= dt;
     if (blinkTimer.current <= 0) {
       blinkProg.current = 1.0;
@@ -534,20 +587,29 @@ export function PrototypeNeuralAura() {
       eyeSparkRRef.current.scale.y = blinkScale;
     }
     built.eyeSparkMat.color.set(error > 0.5 ? '#fda4af' : think > 0.5 ? '#fde68a' : '#c8f9ff');
-    built.eyeSparkMat.opacity = 0.56 + listen * 0.22 + think * 0.20;
+    built.eyeSparkMat.opacity = 0.56 + listen * 0.22 + think * 0.20 + speak * v.energy * 0.14;
 
-    // 5. Update GPU shader uniforms cleanly
+    // 5. Push synchronized uniforms across all P4 GPU layers
     const timeVal = reducedMotion ? t * 0.15 : t;
     const pr = gl.getPixelRatio();
 
-    for (const m of [built.edgeMat, built.cyanChordMat, built.amberChordMat, built.cloudMat, built.streamMat]) {
+    for (const m of [built.edgeMat, built.lipMat, built.cyanChordMat, built.amberChordMat, built.cloudMat, built.streamMat]) {
       m.uniforms.uTime.value = timeVal;
       m.uniforms.uListen.value = listen;
       m.uniforms.uThink.value = think;
       m.uniforms.uSpeak.value = speak;
       m.uniforms.uError.value = error;
-      m.uniforms.uVisualEnergy.value = visualEnergy;
+      m.uniforms.uVisualEnergy.value = v.energy;
     }
+
+    for (const m of [built.edgeMat, built.lipMat, built.cloudMat, built.veilMat]) {
+      m.uniforms.uVisemeOpen.value = v.open;
+      m.uniforms.uVisemeRound.value = v.round;
+      m.uniforms.uVisemeSpread.value = v.spread;
+      m.uniforms.uVisemeClose.value = v.closed;
+    }
+
+    built.lipMat.uniforms.uHighBand.value = v.highBand;
     built.cloudMat.uniforms.uPixelRatio.value = pr;
 
     built.bokehMat.uniforms.uTime.value = timeVal;
@@ -557,6 +619,7 @@ export function PrototypeNeuralAura() {
     built.bokehMat.uniforms.uSpeak.value = speak;
     built.bokehMat.uniforms.uError.value = error;
 
+    built.veilMat.uniforms.uSpeak.value = speak;
     built.veilMat.uniforms.uThink.value = think;
     built.veilMat.uniforms.uError.value = error;
   });
@@ -575,25 +638,28 @@ export function PrototypeNeuralAura() {
       <points ref={bokehRef} geometry={built.bokehGeo} material={built.bokehMat} renderOrder={1} />
 
       <group ref={pivotRef}>
-        {/* Layer 1: Ultra-faint dark hollow Fresnel depth veil (no skin/solid look) */}
+        {/* Layer 1: Ultra-faint dark hollow Fresnel depth veil */}
         <mesh geometry={built.veilGeo} material={built.veilMat} renderOrder={1} />
 
-        {/* Layer 2: Variable-density dissolving cyan/sapphire profile lattice */}
+        {/* Layer 2: Variable-density dissolving cyan/sapphire profile lattice with CC0 viseme morphs */}
         <lineSegments geometry={built.edgeGeo} material={built.edgeMat} renderOrder={2} />
 
-        {/* Layer 3A: Internal sapphire/cyan synaptic chords */}
-        <lineSegments geometry={built.cyanChordGeo} material={built.cyanChordMat} renderOrder={3} />
+        {/* Layer 2B: Delicate neural lip-contour filigree illuminating organically during active speech */}
+        {built.hasLipEdges && (
+          <lineSegments geometry={built.lipContourGeo} material={built.lipMat} renderOrder={3} />
+        )}
 
-        {/* Layer 3B: Warm golden-amber cognitive cortex chords & spatial rays */}
+        {/* Layer 3A & 3B: Dual-tone internal synaptic chords */}
+        <lineSegments geometry={built.cyanChordGeo} material={built.cyanChordMat} renderOrder={3} />
         <lineSegments geometry={built.amberChordGeo} material={built.amberChordMat} renderOrder={3} />
 
-        {/* Layer 4: 36 flowing dual-tone neural filaments streaming into negative space */}
+        {/* Layer 4: 44 flowing dual-tone posterior filaments */}
         <lineSegments geometry={built.streamGeo} material={built.streamMat} renderOrder={3} />
 
-        {/* Layer 5: Dissolving & reforming cosmic stardust particles */}
+        {/* Layer 5: Dissolving & reforming cosmic stardust cloud */}
         <points geometry={built.cloudGeo} material={built.cloudMat} renderOrder={4} />
 
-        {/* Subtle embedded ocular starlight whisper (no robotic bullseye rings) */}
+        {/* Subtle embedded ocular starlight whisper */}
         <mesh ref={eyeSparkLRef} position={[lx, ly, lz + 0.008]} material={built.eyeSparkMat} renderOrder={4}>
           <circleGeometry args={[0.015, 16]} />
         </mesh>

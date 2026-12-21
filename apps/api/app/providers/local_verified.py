@@ -18,10 +18,10 @@ TOPIC_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("identity", ("who are you", "your name", "what can you do", "how do you work", "voice", "assistant")),
     ("achievements", ("achievement", "award", "certification", "certificate", "honor", "publication", "prize", "distinction")),
     ("experience", ("experience", "hospital", "internship history", "work history", "clinical role")),
+    ("contact", ("contact", "email", "linkedin", "reach", "hire", "cv", "resume", "orcid", "recruiter", "supervisor")),
     ("projects", ("project", "github", "repo", "repository", "embedded", "signal", "imaging", "portfolio", "work", "showcase")),
     ("education", ("education", "university", "intek", "jendouba", "degree", "school", "coursework", "gpa", "study", "major", "graduate", "academic")),
     ("skills", ("skill", "tech", "stack", "tool", "python", "hardware", "software", "programming")),
-    ("contact", ("contact", "email", "linkedin", "reach", "hire", "cv", "resume", "orcid", "recruiter", "supervisor")),
     ("verified", ("verified", "placeholder", "pending", "status", "real data", "fabricate", "accurate")),
     ("about", ("who is abir", "about", "background", "overview", "focus", "goal", "pfe", "internship", "hello", "hi", "hey", "introduce")),
 ]

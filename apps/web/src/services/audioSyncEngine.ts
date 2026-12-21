@@ -1,11 +1,14 @@
+import type { LiveAudioFrame } from '../scene/avatar/neural-aura/speechArticulation';
+
 /**
- * Real-Time Web Audio API Amplitude & Female Voice Playback Engine.
+ * Real-Time Web Audio API Amplitude, 3-Band Spectral FFT & Female Voice Playback Engine.
  *
  * Strictly separates:
- * - REAL audio analysis via Web Audio API `AnalyserNode` (live RMS amplitude from decoded
- *   `/api/tts` speech audio OR live microphone `MediaStream`) -> reports `live-audio`.
+ * - REAL audio analysis via Web Audio API `AnalyserNode` (`getByteTimeDomainData` RMS +
+ *   `getByteFrequencyData` Low 150-850Hz / Mid 850-2500Hz / High 2500-7500Hz + exact
+ *   `AudioContext.currentTime` millisecond clock) -> reports `live-audio`.
  * - Browser `speechSynthesis` fallback (when backend TTS is unavailable) -> NEVER claims
- *   live FFT sync; reports `browser-fallback`.
+ *   live FFT or phoneme sync; reports `browser-fallback`.
  */
 
 type AudioContextCtor = typeof AudioContext;
@@ -24,13 +27,30 @@ function computeNormalizedRms(analyser: AnalyserNode, samples: Uint8Array<ArrayB
     sumSq += centered * centered;
   }
   const rms = Math.sqrt(sumSq / samples.length);
-  // Scale typical speech/mic RMS (~0.02..0.28) cleanly into responsive 0..1 visual energy
-  return Math.min(1, Math.max(0, (rms - 0.008) * 4.2));
+  return Math.min(1, Math.max(0, (rms - 0.008) * 4.3));
+}
+
+function bandAverage(
+  freqData: Uint8Array<ArrayBuffer>,
+  sampleRate: number,
+  fftSize: number,
+  minHz: number,
+  maxHz: number,
+): number {
+  const binHz = sampleRate / fftSize;
+  const startBin = Math.max(1, Math.floor(minHz / binHz));
+  const endBin = Math.min(freqData.length - 1, Math.ceil(maxHz / binHz));
+  if (endBin <= startBin) return 0;
+  let sum = 0;
+  for (let i = startBin; i <= endBin; i++) {
+    sum += freqData[i];
+  }
+  return Math.min(1, sum / ((endBin - startBin + 1) * 190));
 }
 
 export interface SpeechPlaybackCallbacks {
   onStart: () => void;
-  onEnergy: (rms: number) => void;
+  onFrame: (frame: LiveAudioFrame) => void;
   onEnd: () => void;
   onError: (err: Error) => void;
 }
@@ -46,7 +66,10 @@ class AudioSyncEngine {
   private micRafId: number | null = null;
   private micStream: MediaStream | null = null;
   private micSourceNode: MediaStreamAudioSourceNode | null = null;
-  private smoothedSpeechEnergy = 0;
+  private smoothRms = 0;
+  private smoothLow = 0;
+  private smoothMid = 0;
+  private smoothHigh = 0;
   private smoothedMicEnergy = 0;
 
   /** Must be called inside a user interaction (click/submit/mic) to unlock Web Audio cleanly. */
@@ -85,12 +108,16 @@ class AudioSyncEngine {
         // Ignore synthesis cancel failure
       }
     }
-    this.smoothedSpeechEnergy = 0;
+    this.smoothRms = 0;
+    this.smoothLow = 0;
+    this.smoothMid = 0;
+    this.smoothHigh = 0;
   }
 
   /**
-   * Decodes real MP3/WAV audio from `/api/tts` and plays it through Web Audio `AnalyserNode`,
-   * emitting true real-time RMS energy (`0..1`) every animation frame.
+   * Decodes real MP3/WAV audio from `/api/tts-timed` or `/api/tts`, plays it through
+   * Web Audio `AnalyserNode`, and streams true RMS + 3-band spectral FFT + exact playback
+   * clock (`elapsedMs`) on every animation frame.
    */
   public async playAudioBufferWithFFT(
     rawBuffer: ArrayBuffer,
@@ -106,7 +133,7 @@ class AudioSyncEngine {
 
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.72;
+      analyser.smoothingTimeConstant = 0.66;
 
       const gain = ctx.createGain();
       gain.gain.value = 1.0;
@@ -116,13 +143,30 @@ class AudioSyncEngine {
       gain.connect(ctx.destination);
 
       this.activeSource = source;
-      const sampleBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+      const timeBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+      const freqBuf = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+      const startedAt = ctx.currentTime;
 
       const tick = () => {
         if (!this.activeSource) return;
-        const rawRms = computeNormalizedRms(analyser, sampleBuf);
-        this.smoothedSpeechEnergy = this.smoothedSpeechEnergy * 0.55 + rawRms * 0.45;
-        cb.onEnergy(this.smoothedSpeechEnergy);
+        const rawRms = computeNormalizedRms(analyser, timeBuf);
+        analyser.getByteFrequencyData(freqBuf);
+        const rawLow = bandAverage(freqBuf, ctx.sampleRate, analyser.fftSize, 150, 850);
+        const rawMid = bandAverage(freqBuf, ctx.sampleRate, analyser.fftSize, 850, 2500);
+        const rawHigh = bandAverage(freqBuf, ctx.sampleRate, analyser.fftSize, 2500, 7500);
+
+        this.smoothRms = this.smoothRms * 0.52 + rawRms * 0.48;
+        this.smoothLow = this.smoothLow * 0.52 + rawLow * 0.48;
+        this.smoothMid = this.smoothMid * 0.52 + rawMid * 0.48;
+        this.smoothHigh = this.smoothHigh * 0.52 + rawHigh * 0.48;
+
+        cb.onFrame({
+          rms: this.smoothRms,
+          low: this.smoothLow,
+          mid: this.smoothMid,
+          high: this.smoothHigh,
+          elapsedMs: Math.max(0, (ctx.currentTime - startedAt) * 1000),
+        });
         this.speechRafId = requestAnimationFrame(tick);
       };
 
@@ -134,8 +178,11 @@ class AudioSyncEngine {
           cancelAnimationFrame(this.speechRafId);
           this.speechRafId = null;
         }
-        this.smoothedSpeechEnergy = 0;
-        cb.onEnergy(0);
+        this.smoothRms = 0;
+        this.smoothLow = 0;
+        this.smoothMid = 0;
+        this.smoothHigh = 0;
+        cb.onFrame({ rms: 0, low: 0, mid: 0, high: 0, elapsedMs: 0 });
         cb.onEnd();
       };
 
@@ -149,7 +196,7 @@ class AudioSyncEngine {
   }
 
   /**
-   * Fallback browser SpeechSynthesis (ONLY when backend `/api/tts` is unavailable).
+   * Fallback browser SpeechSynthesis (ONLY when backend TTS is unavailable).
    * Selects the most natural English female voice installed locally.
    */
   public speakWithBrowserFemaleFallback(

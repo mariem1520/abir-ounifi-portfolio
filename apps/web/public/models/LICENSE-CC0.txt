@@ -5,6 +5,7 @@
 2. `abir-feminine-bust-cc0.glb` (Preserved Milestone A1 — Feminine Holographic Digital Human)
 3. `abir-abstract-topology-cc0.json` (Feminine Abstract Digital Intelligence Prototypes P1/P2/P3 — pure textureless, skinless, hairless geometric line/node/streamline topology derived from the same CC0 MakeHuman/MPFB adult female base surface)
 4. `abir-p4-neural-aura-cc0.json` (Isolated Prototype P4 — NEURAL AURA — dissolving profile neural lattice, dual cyan/amber synaptic chords, and cosmic particle field derived from the same CC0 MakeHuman/MPFB adult female base surface)
+5. `abir-p4-speech-morphs-cc0.json` (Isolated Milestone C4 P4 organic speech viseme deltas — 4 sparse CC0 ARKit/Oculus lip & lower-jaw articulation fields + neural lip contour edge indices aligned to P4 without modifying `abir-p4-neural-aura-cc0.json`)
 
 Source Derivation:
 - Both assets are derived from the MakeHuman / MPFB (MakeHuman Plugin for Blender)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useExperienceStore } from '../../../store/useExperienceStore';
+import { evaluateSpeechArticulationTargets } from './speechArticulation';
 
 const AURA_ARC_VERT = /* glsl */ `
   attribute float aAngle;
@@ -215,8 +216,7 @@ export function NeuralAuraStateField() {
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    const { assistantState, audioEnergy, audioEnergySource, reducedMotion } =
-      useExperienceStore.getState();
+    const { assistantState, reducedMotion } = useExperienceStore.getState();
 
     blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
     blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
@@ -225,13 +225,9 @@ export function NeuralAuraStateField() {
 
     const { listen, think, speak, error } = blends.current;
 
-    // Strictly separate real Web Audio FFT amplitude from simulated fallback cadence
-    const hasLiveAudio = audioEnergySource === 'live-audio' && audioEnergy > 0.001;
-    const simulatedCadence =
-      !hasLiveAudio && speak > 0.02
-        ? 0.44 + 0.34 * Math.sin(t * 7.2) + 0.22 * Math.cos(t * 11.4)
-        : 0;
-    const visualEnergy = hasLiveAudio ? audioEnergy : simulatedCadence;
+    // Reads real 60fps Web Audio RMS / mic RMS (or fallback cadence only when non-FFT) cleanly
+    const speechTargets = evaluateSpeechArticulationTargets(speak, listen, t);
+    const visualEnergy = speechTargets.energy;
 
     rings.forEach((r, idx) => {
       const u = r.mat.uniforms;

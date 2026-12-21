@@ -6,6 +6,7 @@ import {
   type HistoryTurn,
 } from '../services/assistantApi';
 import { audioSyncEngine, type MicMonitorHandle } from '../services/audioSyncEngine';
+import { speechSyncChannel } from '../scene/avatar/neural-aura/speechArticulation';
 import {
   isSpeechRecognitionSupported,
   startSpeechRecognition,
@@ -56,6 +57,7 @@ export function useAssistantController() {
       micHandleRef.current.stop();
       micHandleRef.current = null;
     }
+    speechSyncChannel.pushMicRms(0);
     const store = useExperienceStore.getState();
     store.setInterimTranscript('');
     store.setAudioEnergy(0, 'none');
@@ -70,6 +72,7 @@ export function useAssistantController() {
       ttsAbortRef.current = null;
     }
     audioSyncEngine.stopSpeech();
+    speechSyncChannel.reset();
     const store = useExperienceStore.getState();
     store.setSpeakingMessageId(null);
     store.setAudioEnergy(0, 'none');
@@ -130,22 +133,40 @@ export function useAssistantController() {
         const ttsPayload = await synthesizeFemaleVoice(text, abort.signal);
         if (abort.signal.aborted) return;
 
+        const hasTimedVisemes =
+          ttsPayload.timingMode === 'word-viseme' && ttsPayload.visemes.length > 0;
+        const syncMode = hasTimedVisemes ? 'viseme-fft' : 'audio-fft';
+
         useExperienceStore.getState().updateMessage(messageId, {
-          voiceMode: 'live-fft',
+          voiceMode: syncMode,
           voiceLabel: ttsPayload.voice,
         });
 
+        let lastUiEnergyPush = 0;
+
         await audioSyncEngine.playAudioBufferWithFFT(ttsPayload.audioBuffer, {
           onStart: () => {
+            speechSyncChannel.startLiveSpeech(ttsPayload.timingMode, ttsPayload.visemes);
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(messageId);
-            st.setTtsSyncMode('live-fft');
+            st.setTtsSyncMode(syncMode);
+            st.setAudioEnergy(0.08, 'live-audio');
             st.setAssistantState('speaking');
           },
-          onEnergy: (rms) => {
-            useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+          onFrame: (frame) => {
+            // Full 60fps zero-re-render path for P4 organic viseme + 3-band spectral shaders
+            speechSyncChannel.pushLiveAudioFrame(frame);
+            // Throttled (~14Hz) Zustand update for preserved prototypes (P1/P2/P3/A1) & HUD telemetry
+            const now = performance.now();
+            if (now - lastUiEnergyPush >= 70) {
+              lastUiEnergyPush = now;
+              useExperienceStore
+                .getState()
+                .setAudioEnergy(frame.rms, frame.rms > 0.001 ? 'live-audio' : 'none');
+            }
           },
           onEnd: () => {
+            speechSyncChannel.reset();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -155,6 +176,7 @@ export function useAssistantController() {
             }
           },
           onError: () => {
+            speechSyncChannel.reset();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -167,6 +189,7 @@ export function useAssistantController() {
         // Graceful fallback to browser female speechSynthesis (explicitly tagged non-FFT fallback!)
         const startedFallback = audioSyncEngine.speakWithBrowserFemaleFallback(text, {
           onStart: (voiceName) => {
+            speechSyncChannel.startFallbackSpeech();
             const st = useExperienceStore.getState();
             st.updateMessage(messageId, {
               voiceMode: 'browser-fallback',
@@ -174,11 +197,12 @@ export function useAssistantController() {
             });
             st.setSpeakingMessageId(messageId);
             st.setTtsSyncMode('browser-fallback');
-            // Explicitly mark simulated cadence because browser speechSynthesis cannot attach to AnalyserNode
+            // Explicitly do NOT claim live FFT or phoneme sync for browser speechSynthesis
             st.setAudioEnergy(0, 'none');
             st.setAssistantState('speaking');
           },
           onEnd: () => {
+            speechSyncChannel.reset();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -188,6 +212,7 @@ export function useAssistantController() {
             }
           },
           onError: () => {
+            speechSyncChannel.reset();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setTtsSyncMode('unavailable');
@@ -382,9 +407,15 @@ export function useAssistantController() {
 
     try {
       // Request real microphone access and bind Web Audio API AnalyserNode for live mic amplitude!
+      let lastMicUiPush = 0;
       const micHandle = await audioSyncEngine.startMicMonitor((rms) => {
         if (listeningActiveRef.current) {
-          useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+          speechSyncChannel.pushMicRms(rms);
+          const now = performance.now();
+          if (now - lastMicUiPush >= 60) {
+            lastMicUiPush = now;
+            useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+          }
         }
       });
       micHandleRef.current = micHandle;

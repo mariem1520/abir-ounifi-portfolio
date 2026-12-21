@@ -7,6 +7,7 @@ import tempfile
 import edge_tts
 import httpx
 from app.providers.base import TTSProvider, TTSResult
+from app.tts.viseme_timeline import build_viseme_timeline
 
 
 def sanitize_for_speech(text: str) -> str:
@@ -34,19 +35,33 @@ class EdgeNeuralTTSProvider(TTSProvider):
         if not spoken:
             raise ValueError("Empty text cannot be synthesized.")
         chosen_voice = (voice or self.default_voice).strip() or "en-US-AriaNeural"
-        comm = edge_tts.Communicate(spoken, chosen_voice, rate="+2%")
+        comm = edge_tts.Communicate(spoken, chosen_voice, rate="+2%", boundary="WordBoundary")
         chunks: list[bytes] = []
+        word_boundaries: list[tuple[int, int, str]] = []
         async for chunk in comm.stream():
-            if chunk.get("type") == "audio" and chunk.get("data"):
+            ctype = chunk.get("type")
+            if ctype == "audio" and chunk.get("data"):
                 chunks.append(chunk["data"])
+            elif ctype == "WordBoundary":
+                offset_ms = int(chunk.get("offset", 0)) // 10_000
+                dur_ms = int(chunk.get("duration", 0)) // 10_000
+                wtext = str(chunk.get("text", ""))
+                if wtext:
+                    word_boundaries.append((offset_ms, dur_ms, wtext))
+
         audio_bytes = b"".join(chunks)
         if len(audio_bytes) < 256:
             raise RuntimeError("Edge neural TTS returned insufficient audio data.")
+
+        visemes = build_viseme_timeline(word_boundaries) if word_boundaries else []
+        timing_mode = "word-viseme" if visemes else "none"
         return TTSResult(
             audio_bytes=audio_bytes,
             media_type="audio/mpeg",
             provider_id=self.provider_id,
             voice_name=chosen_voice,
+            timing_mode=timing_mode,
+            visemes=visemes,
         )
 
 
