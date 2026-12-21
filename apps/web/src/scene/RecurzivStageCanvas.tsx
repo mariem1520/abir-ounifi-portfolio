@@ -7,6 +7,8 @@ import { PrototypeLuminousLattice } from './avatar/abstract/PrototypeLuminousLat
 import { PrototypeContourConstellation } from './avatar/abstract/PrototypeContourConstellation';
 import { PrototypeFilamentVortex } from './avatar/abstract/PrototypeFilamentVortex';
 import { preloadAbstractTopology } from './avatar/abstract/useAbstractTopology';
+import { PrototypeNeuralAura } from './avatar/neural-aura/PrototypeNeuralAura';
+import { preloadNeuralAuraData } from './avatar/neural-aura/useNeuralAuraData';
 import { useExperienceStore } from '../store/useExperienceStore';
 
 function supportsWebGL(): boolean {
@@ -36,6 +38,9 @@ export function RecurzivStageCanvas() {
 
   useEffect(() => {
     preloadAbstractTopology().catch(() => {
+      // Handled gracefully inside hook
+    });
+    preloadNeuralAuraData().catch(() => {
       // Handled gracefully inside hook
     });
   }, []);
@@ -115,6 +120,7 @@ export function RecurzivStageCanvas() {
             {avatarVariant === 'p1-lattice' && <PrototypeLuminousLattice />}
             {avatarVariant === 'p2-constellation' && <PrototypeContourConstellation />}
             {avatarVariant === 'p3-filaments' && <PrototypeFilamentVortex />}
+            {avatarVariant === 'p4-neural-aura' && <PrototypeNeuralAura />}
             {avatarVariant === 'legacy-a1' && <FeminineHolographicAvatar />}
           </Suspense>
         </Canvas>

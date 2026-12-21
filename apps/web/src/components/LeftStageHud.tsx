@@ -59,6 +59,11 @@ const PROTOTYPE_META: Record<
     title: 'Sculptural Flowing Filaments',
     subtitle: 'zero-mesh optical streamlines · flowing photon fibers · stardust cloud',
   },
+  'p4-neural-aura': {
+    short: 'P4 · Neural Aura',
+    title: 'Neural Aura',
+    subtitle: 'dissolving cyan/sapphire profile · amber synaptic sparks · cosmic bokeh',
+  },
   'legacy-a1': {
     short: 'A1 · Ref',
     title: 'Preserved Milestone A1',
@@ -71,6 +76,7 @@ const ALL_VARIANTS: readonly AvatarVariant[] = [
   'p1-lattice',
   'p2-constellation',
   'p3-filaments',
+  'p4-neural-aura',
   'legacy-a1',
 ];
 
@@ -168,7 +174,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
       <div className="pointer-events-auto relative z-20 mb-[84px] flex flex-col gap-2 lg:mb-0 lg:px-6 lg:pb-5">
         {/* Non-Destructive Visual Direction Prototype Switcher (Desktop & Mobile) */}
         <div
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-1.5 pr-14 lg:pr-0"
           role="group"
           aria-label="AI entity visual prototype selector"
         >
@@ -187,9 +193,11 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
                       ? 'border-pink-400/80 bg-pink-500/15 text-pink-100 shadow-[0_0_12px_rgba(244,114,182,0.3)]'
                       : variant === 'p3-filaments'
                         ? 'border-violet-400/80 bg-violet-500/15 text-violet-100 shadow-[0_0_12px_rgba(167,139,250,0.3)]'
-                        : variant === 'legacy-a1'
-                          ? 'border-slate-300/60 bg-slate-500/20 text-slate-100'
-                          : 'border-[#00d4ff]/85 bg-[#00d4ff]/15 text-[#7cf6ff] shadow-[0_0_12px_rgba(0,212,255,0.3)]'
+                        : variant === 'p4-neural-aura'
+                          ? 'border-amber-300/80 bg-gradient-to-r from-cyan-500/20 to-amber-400/20 text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.28)]'
+                          : variant === 'legacy-a1'
+                            ? 'border-slate-300/60 bg-slate-500/20 text-slate-100'
+                            : 'border-[#00d4ff]/85 bg-[#00d4ff]/15 text-[#7cf6ff] shadow-[0_0_12px_rgba(0,212,255,0.3)]'
                     : 'border-white/10 bg-[#040b18]/70 text-slate-400 hover:border-cyan-400/45 hover:text-slate-100'
                 }`}
               >

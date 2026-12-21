@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 
 export type AssistantHudState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
-export type AvatarVariant = 'p1-lattice' | 'p2-constellation' | 'p3-filaments' | 'legacy-a1';
+export type AvatarVariant =
+  | 'p1-lattice'
+  | 'p2-constellation'
+  | 'p3-filaments'
+  | 'p4-neural-aura'
+  | 'legacy-a1';
 export type QualityTier = 'high' | 'medium' | 'eco';
 export type PortfolioRoute =
   | 'home'
@@ -65,9 +70,24 @@ function detectInitialQualityTier(): QualityTier {
   return 'high';
 }
 
+function detectInitialVariant(): AvatarVariant {
+  if (typeof window === 'undefined') return 'p1-lattice';
+  const q = new URLSearchParams(window.location.search).get('prototype');
+  if (
+    q === 'p1-lattice' ||
+    q === 'p2-constellation' ||
+    q === 'p3-filaments' ||
+    q === 'p4-neural-aura' ||
+    q === 'legacy-a1'
+  ) {
+    return q;
+  }
+  return 'p1-lattice';
+}
+
 export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   assistantState: 'idle',
-  avatarVariant: 'p1-lattice',
+  avatarVariant: detectInitialVariant(),
   soundEnabled: false,
   audioEnergy: 0,
   pointer: { x: 0, y: 0 },

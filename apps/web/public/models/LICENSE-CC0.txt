@@ -4,6 +4,7 @@
 1. `demo-head-cc0.glb` (Preserved from Recurziv Recreation Milestone R1.5)
 2. `abir-feminine-bust-cc0.glb` (Preserved Milestone A1 — Feminine Holographic Digital Human)
 3. `abir-abstract-topology-cc0.json` (Feminine Abstract Digital Intelligence Prototypes P1/P2/P3 — pure textureless, skinless, hairless geometric line/node/streamline topology derived from the same CC0 MakeHuman/MPFB adult female base surface)
+4. `abir-p4-neural-aura-cc0.json` (Isolated Prototype P4 — NEURAL AURA — dissolving profile neural lattice, dual cyan/amber synaptic chords, and cosmic particle field derived from the same CC0 MakeHuman/MPFB adult female base surface)
 
 Source Derivation:
 - Both assets are derived from the MakeHuman / MPFB (MakeHuman Plugin for Blender)
