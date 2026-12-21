@@ -72,11 +72,19 @@ export function ConversationThread({
         </span>
       );
     }
+    if (ttsSyncMode === 'viseme-fft' && audioEnergySource === 'live-audio') {
+      return (
+        <span className="rz-mono inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/12 px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] text-amber-100 uppercase">
+          <Waves className="h-2.5 w-2.5 text-cyan-300" />
+          viseme + fft
+        </span>
+      );
+    }
     if (ttsSyncMode === 'live-fft' && audioEnergySource === 'live-audio') {
       return (
-        <span className="rz-mono inline-flex items-center gap-1.5 rounded-full border border-amber-300/55 bg-amber-400/12 px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] text-amber-100 uppercase">
+        <span className="rz-mono inline-flex items-center gap-1.5 rounded-full border border-cyan-400/55 bg-cyan-400/12 px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] text-cyan-100 uppercase">
           <Waves className="h-2.5 w-2.5 text-cyan-300" />
-          live audio fft
+          3-band fft
         </span>
       );
     }
@@ -232,11 +240,13 @@ export function ConversationThread({
                       <div className="flex items-center gap-2">
                         <span className="rz-mono text-[9px] tracking-[0.12em] text-slate-500 uppercase">
                           {formatProviderLabel(msg.provider, msg.fallback)}
-                          {msg.voiceMode === 'live-fft'
-                            ? ' · fft voice'
-                            : msg.voiceMode === 'browser-fallback'
-                              ? ' · fallback voice'
-                              : ''}
+                          {msg.voiceMode === 'viseme-fft'
+                            ? ' · word-viseme fft'
+                            : msg.voiceMode === 'live-fft'
+                              ? ' · 3-band fft'
+                              : msg.voiceMode === 'browser-fallback'
+                                ? ' · fallback voice'
+                                : ''}
                         </span>
 
                         {soundEnabled && (

@@ -44,30 +44,30 @@ const PROTOTYPE_META: Record<
   AvatarVariant,
   { short: string; title: string; subtitle: string }
 > = {
+  'p4-neural-aura': {
+    short: 'P4 · Neural Aura',
+    title: 'Neural Aura',
+    subtitle: 'default entity · 5-viseme neural speech articulation · live audio fft',
+  },
   'p1-lattice': {
     short: 'P1 · Lattice',
     title: 'Luminous Neural Lattice',
-    subtitle: 'hollow translucent neural web · synaptic chords · trailing filaments',
+    subtitle: 'preserved prototype · hollow translucent neural web & filaments',
   },
   'p2-constellation': {
     short: 'P2 · Constellation',
     title: 'Negative-Space Constellation',
-    subtitle: 'poetic landmark contours · mandala star eyes · cosmic depth',
+    subtitle: 'preserved prototype · landmark contours & mandala star eyes',
   },
   'p3-filaments': {
     short: 'P3 · Filaments',
     title: 'Sculptural Flowing Filaments',
-    subtitle: 'zero-mesh optical streamlines · flowing photon fibers · stardust cloud',
-  },
-  'p4-neural-aura': {
-    short: 'P4 · Neural Aura',
-    title: 'Neural Aura',
-    subtitle: 'dissolving cyan/sapphire profile · amber synaptic sparks · cosmic bokeh',
+    subtitle: 'preserved prototype · zero-mesh optical streamlines & stardust',
   },
   'legacy-a1': {
     short: 'A1 · Ref',
     title: 'Preserved Milestone A1',
-    subtitle: 'previous holographic bust preserved for direct comparison',
+    subtitle: 'preserved reference · earlier holographic bust comparison',
   },
 };
 
@@ -81,9 +81,10 @@ const ALL_VARIANTS: readonly AvatarVariant[] = [
 ];
 
 /**
- * Left persistent 3D digital intelligence stage HUD (#face-frame) & bottom status telemetry.
- * Includes a non-destructive Prototype Switcher (P1 Lattice / P2 Constellation / P3 Filaments / A1 Ref)
- * plus 5-state evaluation controls so every visual direction can be compared live on desktop & mobile.
+ * Clean public-ready Left 3D Stage HUD:
+ * - Main recruiter stage stays distraction-free (brand mark, corner brackets, live AI status & audio toggle).
+ * - Preserved Prototype Switcher (P4/P1/P2/P3/A1) and 5-state diagnostic controls are tucked cleanly
+ *   inside the `(i)` Information Popover so they remain 100% accessible without cluttering the portfolio.
  */
 export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const assistantState = useExperienceStore((s) => s.assistantState);
@@ -93,6 +94,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const soundEnabled = useExperienceStore((s) => s.soundEnabled);
   const toggleSound = useExperienceStore((s) => s.toggleSound);
   const audioEnergySource = useExperienceStore((s) => s.audioEnergySource);
+  const ttsSyncMode = useExperienceStore((s) => s.ttsSyncMode);
   const setRoute = useExperienceStore((s) => s.setRoute);
   const infoPopoverOpen = useExperienceStore((s) => s.infoPopoverOpen);
   const setInfoPopoverOpen = useExperienceStore((s) => s.setInfoPopoverOpen);
@@ -102,15 +104,19 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const protoMeta = PROTOTYPE_META[avatarVariant];
 
   const handleToggleInfo = () => {
-    const nextOpen = !infoPopoverOpen;
-    setInfoPopoverOpen(nextOpen);
-    setAssistantState(nextOpen ? 'speaking' : 'idle');
+    setInfoPopoverOpen(!infoPopoverOpen);
   };
 
   const handleCloseInfo = () => {
     setInfoPopoverOpen(false);
-    setAssistantState('idle');
   };
+
+  const liveSyncTag =
+    audioEnergySource === 'live-audio'
+      ? ttsSyncMode === 'viseme-fft'
+        ? 'VISEME · FFT'
+        : 'LIVE FFT'
+      : null;
 
   return (
     <aside className="pointer-events-none relative flex h-full w-full flex-col justify-between p-4 lg:w-[41.5%] lg:p-0">
@@ -128,13 +134,13 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
           type="button"
           onClick={() => setRoute('home')}
           className="group inline-flex cursor-pointer items-center gap-2 text-left focus:outline-none"
-          aria-label="Abir Portfolio Home"
+          aria-label="Abir Ounifi Portfolio Home"
         >
           <span className="text-[23px] font-bold tracking-[-0.03em] text-white lowercase sm:text-[25px]">
             abir
           </span>
           <span
-            className="ml-0.5 inline-flex items-center gap-[3px] text-[#00d4ff]/90 transition-colors group-hover:text-pink-300"
+            className="ml-0.5 inline-flex items-center gap-[3px] text-[#00d4ff]/90 transition-colors group-hover:text-amber-200"
             aria-hidden="true"
           >
             <span className="h-[15px] w-[2.5px] -skew-x-[18deg] bg-current" />
@@ -171,78 +177,17 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
         </div>
       </div>
 
-      {/* Bottom HUD Row: Prototype Evaluation Switcher + 5-State Controls + Status Telemetry */}
+      {/* Bottom HUD Row: Clean Recruiter-Facing Telemetry + `(i)` Info & Prototype Diagnostics Popover */}
       <div className="pointer-events-auto relative z-20 mb-[84px] flex flex-col gap-2 lg:mb-0 lg:px-6 lg:pb-5">
-        {/* Non-Destructive Visual Direction Prototype Switcher (Desktop & Mobile) */}
-        <div
-          className="flex flex-wrap items-center gap-1.5 pr-14 lg:pr-0"
-          role="group"
-          aria-label="AI entity visual prototype selector"
-        >
-          {ALL_VARIANTS.map((variant) => {
-            const active = avatarVariant === variant;
-            const item = PROTOTYPE_META[variant];
-            return (
-              <button
-                key={variant}
-                type="button"
-                data-prototype={variant}
-                onClick={() => setAvatarVariant(variant)}
-                className={`rz-mono cursor-pointer rounded-full border px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] uppercase backdrop-blur-md transition ${
-                  active
-                    ? variant === 'p2-constellation'
-                      ? 'border-pink-400/80 bg-pink-500/15 text-pink-100 shadow-[0_0_12px_rgba(244,114,182,0.3)]'
-                      : variant === 'p3-filaments'
-                        ? 'border-violet-400/80 bg-violet-500/15 text-violet-100 shadow-[0_0_12px_rgba(167,139,250,0.3)]'
-                        : variant === 'p4-neural-aura'
-                          ? 'border-amber-300/80 bg-gradient-to-r from-cyan-500/20 to-amber-400/20 text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.28)]'
-                          : variant === 'legacy-a1'
-                            ? 'border-slate-300/60 bg-slate-500/20 text-slate-100'
-                            : 'border-[#00d4ff]/85 bg-[#00d4ff]/15 text-[#7cf6ff] shadow-[0_0_12px_rgba(0,212,255,0.3)]'
-                    : 'border-white/10 bg-[#040b18]/70 text-slate-400 hover:border-cyan-400/45 hover:text-slate-100'
-                }`}
-              >
-                {item.short}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Compact 5-State Interactive Controls (Desktop Stage Verification) */}
-        <div className="hidden flex-wrap items-center gap-1.5 lg:flex" role="group" aria-label="Avatar state selector">
-          {ALL_STATES.map((st) => {
-            const active = assistantState === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                data-state={st}
-                onClick={() => setAssistantState(st)}
-                className={`rz-mono cursor-pointer rounded-full border px-2.5 py-0.5 text-[9.5px] tracking-[0.14em] uppercase transition ${
-                  active
-                    ? st === 'error'
-                      ? 'border-rose-400/75 bg-rose-500/15 text-rose-200'
-                      : st === 'thinking'
-                        ? 'border-violet-400/75 bg-violet-500/15 text-violet-200'
-                        : st === 'speaking'
-                          ? 'border-pink-400/70 bg-cyan-400/15 text-cyan-100'
-                          : 'border-[#00d4ff]/80 bg-[#00d4ff]/15 text-[#6ef0ff]'
-                    : 'border-white/10 bg-[#040b18]/65 text-slate-400 hover:border-cyan-400/40 hover:text-slate-200'
-                }`}
-              >
-                {st}
-              </button>
-            );
-          })}
-        </div>
-
         <div className="flex items-center justify-between pt-0.5">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5" aria-live="polite">
             <button
               type="button"
               onClick={handleToggleInfo}
-              aria-label="About Abir's AI Assistant"
-              className={`flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full border text-[11px] font-medium italic transition ${
+              aria-expanded={infoPopoverOpen}
+              aria-label="AI entity information and prototype comparison"
+              title="AI entity details & prototype comparison"
+              className={`flex h-[24px] w-[24px] cursor-pointer items-center justify-center rounded-full border text-[11px] font-medium italic transition ${
                 infoPopoverOpen
                   ? 'border-cyan-300 bg-cyan-400/20 text-cyan-200 shadow-[0_0_12px_rgba(0,212,255,0.45)]'
                   : 'border-cyan-400/45 bg-[#051022]/80 text-cyan-300 hover:border-cyan-300 hover:bg-cyan-400/15'
@@ -254,12 +199,12 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
             <span className={`rz-pulse-dot h-2.5 w-2.5 rounded-full ${meta.dotClass}`} aria-hidden="true" />
 
             <p className="rz-mono flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase sm:text-[11px]">
-              <span className="text-slate-400/90">AI ENTITY</span>
+              <span className="text-slate-400/90">NEURAL AURA</span>
               <span className="text-slate-600">·</span>
               <span className={meta.textClass}>{meta.label}</span>
-              {audioEnergySource === 'live-audio' && (
+              {liveSyncTag && (
                 <span className="rounded border border-amber-300/45 bg-amber-400/10 px-1.5 py-[1px] text-[8.5px] tracking-[0.12em] text-amber-200">
-                  FFT
+                  {liveSyncTag}
                 </span>
               )}
             </p>
@@ -269,23 +214,24 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
               type="button"
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute AI assistant sound' : 'Unmute AI assistant sound'}
-              className="ml-1 hidden cursor-pointer items-center justify-center text-cyan-400/75 transition hover:text-cyan-200 lg:inline-flex"
+              title={soundEnabled ? 'Mute female voice output' : 'Enable female voice output'}
+              className="ml-1 hidden cursor-pointer items-center justify-center text-cyan-400/80 transition hover:text-cyan-200 lg:inline-flex"
             >
               {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 text-slate-500" />}
             </button>
           </div>
         </div>
 
-        {/* Floating Info Popover (triggers SPEAKING preview & hosts mobile 5-state tester + replay intro) */}
+        {/* Floating Information & Prototype Comparison Popover (keeps recruiter UI clean while preserving P1/P2/P3/A1!) */}
         {infoPopoverOpen && (
           <div
             role="dialog"
-            aria-label="About Abir's AI Assistant"
-            className="rz-info-panel absolute bottom-20 left-0 z-30 w-[308px] rounded-2xl p-4 sm:w-[340px] lg:bottom-24 lg:left-6"
+            aria-label="AI Entity Information and Prototype Comparison"
+            className="rz-info-panel absolute bottom-10 left-0 z-30 w-[318px] rounded-2xl p-4 sm:w-[356px] lg:bottom-14 lg:left-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/60 bg-gradient-to-tr from-cyan-400/25 via-violet-400/25 to-pink-400/25 shadow-[0_0_20px_rgba(0,212,255,0.5)]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/60 bg-gradient-to-tr from-cyan-400/25 via-indigo-400/25 to-amber-300/25 shadow-[0_0_20px_rgba(0,212,255,0.45)]">
                   <span className="h-4 w-4 rounded-full bg-cyan-100 shadow-[0_0_10px_#fff]" />
                 </span>
                 <div>
@@ -301,29 +247,77 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
               <button
                 type="button"
                 onClick={handleCloseInfo}
-                aria-label="Close popover"
+                aria-label="Close AI entity details"
                 className="cursor-pointer text-slate-400 transition hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Mobile-accessible state tester inside popover */}
-            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-cyan-400/12 pt-3 lg:hidden">
-              {ALL_STATES.map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setAssistantState(st)}
-                  className={`rz-mono cursor-pointer rounded-full border px-2 py-0.5 text-[9.5px] uppercase ${
-                    assistantState === st
-                      ? 'border-cyan-400/75 bg-cyan-400/15 text-cyan-200'
-                      : 'border-white/10 text-slate-400'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
+            {/* Preserved Visual Prototype Comparison Switcher (P4 Default + P1/P2/P3/A1) */}
+            <div className="mt-3.5 border-t border-cyan-400/12 pt-3">
+              <p className="rz-mono mb-2 text-[9px] tracking-[0.16em] text-slate-400 uppercase">
+                visual entity · preserved prototypes
+              </p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="AI entity visual prototype selector">
+                {ALL_VARIANTS.map((variant) => {
+                  const active = avatarVariant === variant;
+                  const item = PROTOTYPE_META[variant];
+                  return (
+                    <button
+                      key={variant}
+                      type="button"
+                      data-prototype={variant}
+                      onClick={() => setAvatarVariant(variant)}
+                      className={`rz-mono cursor-pointer rounded-full border px-2.5 py-0.5 text-[9.5px] tracking-[0.1em] uppercase transition ${
+                        active
+                          ? variant === 'p4-neural-aura'
+                            ? 'border-amber-300/80 bg-gradient-to-r from-cyan-500/20 to-amber-400/20 text-amber-100'
+                            : variant === 'p2-constellation'
+                              ? 'border-pink-400/75 bg-pink-500/15 text-pink-100'
+                              : variant === 'p3-filaments'
+                                ? 'border-violet-400/75 bg-violet-500/15 text-violet-100'
+                                : variant === 'legacy-a1'
+                                  ? 'border-slate-300/60 bg-slate-500/20 text-slate-100'
+                                  : 'border-[#00d4ff]/85 bg-[#00d4ff]/15 text-[#7cf6ff]'
+                          : 'border-white/10 bg-[#040b18]/70 text-slate-400 hover:border-cyan-400/45 hover:text-slate-100'
+                      }`}
+                    >
+                      {item.short}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 5-State Diagnostic Inspection Pills */}
+            <div className="mt-3 border-t border-cyan-400/12 pt-3">
+              <p className="rz-mono mb-2 text-[9px] tracking-[0.16em] text-slate-400 uppercase">
+                state preview · live diagnostics
+              </p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Avatar state selector">
+                {ALL_STATES.map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    data-state={st}
+                    onClick={() => setAssistantState(st)}
+                    className={`rz-mono cursor-pointer rounded-full border px-2 py-0.5 text-[9.5px] uppercase transition ${
+                      assistantState === st
+                        ? st === 'error'
+                          ? 'border-rose-400/75 bg-rose-500/15 text-rose-200'
+                          : st === 'thinking'
+                            ? 'border-violet-400/75 bg-violet-500/15 text-violet-200'
+                            : st === 'speaking'
+                              ? 'border-pink-400/70 bg-cyan-400/15 text-cyan-100'
+                              : 'border-cyan-400/75 bg-cyan-400/15 text-cyan-200'
+                        : 'border-white/10 text-slate-400 hover:border-cyan-400/40 hover:text-slate-200'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="mt-3 flex items-center justify-between border-t border-cyan-400/12 pt-2.5">

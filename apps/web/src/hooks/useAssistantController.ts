@@ -11,6 +11,12 @@ import {
   startSpeechRecognition,
   type RecognitionSession,
 } from '../services/speechRecognition';
+import {
+  loadSpeechVisemeTimeline,
+  resetNeuralSpeechState,
+  updateNeuralMicFromAudio,
+  updateNeuralSpeechFromAudio,
+} from '../scene/avatar/neural-aura/speechArticulation';
 import { useExperienceStore } from '../store/useExperienceStore';
 
 function createMsgId(prefix: string): string {
@@ -59,6 +65,7 @@ export function useAssistantController() {
     const store = useExperienceStore.getState();
     store.setInterimTranscript('');
     store.setAudioEnergy(0, 'none');
+    resetNeuralSpeechState();
     if (store.micStatus === 'listening' || store.micStatus === 'requesting') {
       store.setMicStatus('idle');
     }
@@ -70,6 +77,7 @@ export function useAssistantController() {
       ttsAbortRef.current = null;
     }
     audioSyncEngine.stopSpeech();
+    resetNeuralSpeechState();
     const store = useExperienceStore.getState();
     store.setSpeakingMessageId(null);
     store.setAudioEnergy(0, 'none');
@@ -130,8 +138,17 @@ export function useAssistantController() {
         const ttsPayload = await synthesizeFemaleVoice(text, abort.signal);
         if (abort.signal.aborted) return;
 
+        const hasWordVisemes =
+          ttsPayload.timingSource === 'edge_word_boundary' && ttsPayload.visemes.length > 0;
+        const resolvedMode = hasWordVisemes ? 'viseme-fft' : 'live-fft';
+
+        loadSpeechVisemeTimeline(
+          ttsPayload.visemes,
+          hasWordVisemes ? 'word-viseme-fft' : 'spectral-fft',
+        );
+
         useExperienceStore.getState().updateMessage(messageId, {
-          voiceMode: 'live-fft',
+          voiceMode: resolvedMode,
           voiceLabel: ttsPayload.voice,
         });
 
@@ -139,13 +156,17 @@ export function useAssistantController() {
           onStart: () => {
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(messageId);
-            st.setTtsSyncMode('live-fft');
+            st.setTtsSyncMode(resolvedMode);
             st.setAssistantState('speaking');
           },
-          onEnergy: (rms) => {
-            useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+          onSample: (sample) => {
+            updateNeuralSpeechFromAudio(sample);
+            useExperienceStore
+              .getState()
+              .setAudioEnergy(sample.rms, sample.rms > 0.001 ? 'live-audio' : 'none');
           },
           onEnd: () => {
+            resetNeuralSpeechState();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -155,6 +176,7 @@ export function useAssistantController() {
             }
           },
           onError: () => {
+            resetNeuralSpeechState();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -167,6 +189,7 @@ export function useAssistantController() {
         // Graceful fallback to browser female speechSynthesis (explicitly tagged non-FFT fallback!)
         const startedFallback = audioSyncEngine.speakWithBrowserFemaleFallback(text, {
           onStart: (voiceName) => {
+            loadSpeechVisemeTimeline([], 'fallback-cadence');
             const st = useExperienceStore.getState();
             st.updateMessage(messageId, {
               voiceMode: 'browser-fallback',
@@ -174,11 +197,11 @@ export function useAssistantController() {
             });
             st.setSpeakingMessageId(messageId);
             st.setTtsSyncMode('browser-fallback');
-            // Explicitly mark simulated cadence because browser speechSynthesis cannot attach to AnalyserNode
             st.setAudioEnergy(0, 'none');
             st.setAssistantState('speaking');
           },
           onEnd: () => {
+            resetNeuralSpeechState();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setAudioEnergy(0, 'none');
@@ -188,6 +211,7 @@ export function useAssistantController() {
             }
           },
           onError: () => {
+            resetNeuralSpeechState();
             const st = useExperienceStore.getState();
             st.setSpeakingMessageId(null);
             st.setTtsSyncMode('unavailable');
@@ -382,9 +406,12 @@ export function useAssistantController() {
 
     try {
       // Request real microphone access and bind Web Audio API AnalyserNode for live mic amplitude!
-      const micHandle = await audioSyncEngine.startMicMonitor((rms) => {
+      const micHandle = await audioSyncEngine.startMicMonitor((sample) => {
         if (listeningActiveRef.current) {
-          useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+          updateNeuralMicFromAudio(sample);
+          useExperienceStore
+            .getState()
+            .setAudioEnergy(sample.rms, sample.rms > 0.001 ? 'live-audio' : 'none');
         }
       });
       micHandleRef.current = micHandle;

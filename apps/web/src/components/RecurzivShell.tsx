@@ -97,9 +97,34 @@ export function RecurzivShell() {
   // Scroll glass panel gracefully to top on section or project-detail switch
   useEffect(() => {
     if (!chatOpen && scrollRef.current) {
-      scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      const reduced = useExperienceStore.getState().reducedMotion;
+      scrollRef.current.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     }
   }, [route, selectedProjectId, chatOpen]);
+
+  // Keyboard accessibility: Escape closes navigation overlay, project detail view, or error toast
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        return;
+      }
+      if (selectedProjectId) {
+        setSelectedProjectId(null);
+        return;
+      }
+      if (lastError || noticeText) {
+        setLastError(null);
+        setNoticeText(null);
+        if (useExperienceStore.getState().assistantState === 'error') {
+          setAssistantState('idle');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen, selectedProjectId, lastError, noticeText, setMenuOpen, setSelectedProjectId, setLastError, setAssistantState]);
 
   const showNotice = (text: string) => {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
@@ -296,6 +321,7 @@ export function RecurzivShell() {
           {activeToast && (
             <div
               role="status"
+              aria-live="polite"
               className={`pointer-events-auto absolute top-4 right-5 left-5 z-30 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-[11.5px] lowercase shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-md lg:right-16 lg:left-auto lg:max-w-[460px] ${
                 lastError
                   ? 'border-rose-400/55 bg-[#1a0812]/95 text-rose-100'

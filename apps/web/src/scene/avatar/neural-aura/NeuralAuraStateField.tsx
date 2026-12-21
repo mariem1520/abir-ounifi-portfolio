@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useExperienceStore } from '../../../store/useExperienceStore';
+import { neuralSpeechState } from './speechArticulation';
 
 const AURA_ARC_VERT = /* glsl */ `
   attribute float aAngle;
@@ -12,6 +13,7 @@ const AURA_ARC_VERT = /* glsl */ `
   uniform float uSpeak;
   uniform float uError;
   uniform float uVisualEnergy;
+  uniform float uSpeechHigh;
   uniform float uRingIdx;
 
   varying float vAngle;
@@ -25,14 +27,14 @@ const AURA_ARC_VERT = /* glsl */ `
     float pull = uListen * (0.24 + uVisualEnergy * 0.14 + 0.08 * sin(uTime * 3.1 - uRingIdx * 1.2));
     p.xy *= (1.0 - pull);
 
-    // SPEAKING: graceful acoustic contour ripples modulated cleanly by visual speech energy
+    // SPEAKING: graceful acoustic contour ripples modulated cleanly by real speech energy + high-band fricatives
     float wave =
       sin(aAngle * 6.0 + uTime * 7.2 + uRingIdx * 1.6) * 0.55 +
-      cos(aAngle * 11.0 - uTime * 9.4) * 0.30 +
+      cos(aAngle * 11.0 - uTime * 9.4) * (0.30 + uSpeechHigh * 0.32) +
       sin(aAngle * 3.0 + uTime * 4.2) * 0.15;
-    float speakDisp = uSpeak * (0.04 + uVisualEnergy * 0.075) * (1.0 - uRingIdx * 0.16);
+    float speakDisp = uSpeak * (0.03 + uVisualEnergy * 0.082 + uSpeechHigh * 0.025) * (1.0 - uRingIdx * 0.16);
     p.xy *= (1.0 + wave * speakDisp);
-    p.z += sin(aAngle * 5.0 - uTime * 5.0 + uRingIdx) * uSpeak * 0.055;
+    p.z += sin(aAngle * 5.0 - uTime * 5.0 + uRingIdx) * uSpeak * (0.045 + uVisualEnergy * 0.045);
 
     // THINKING: harmonic geometric breathing
     p.xy *= (1.0 + sin(aAngle * 8.0 + uTime * 3.8 + uRingIdx * 2.0) * uThink * 0.035);
@@ -51,6 +53,7 @@ const AURA_ARC_FRAG = /* glsl */ `
   uniform float uThink;
   uniform float uSpeak;
   uniform float uError;
+  uniform float uSpeechHigh;
   uniform float uOpacity;
 
   varying float vAngle;
@@ -67,8 +70,8 @@ const AURA_ARC_FRAG = /* glsl */ `
     vec3 col = mix(colCyan, colViolet, mixGrad * 0.45 + uThink * 0.25);
     // Warm amber spark accents ignite gracefully during THINKING!
     col = mix(col, colAmber, smoothstep(0.62, 0.96, vGlow) * (0.22 + uThink * 0.65) * (1.0 - uListen * 0.7));
-    // Subtle rose harmonic highlight during SPEAKING
-    col = mix(col, colRose, smoothstep(0.60, 0.95, vGlow) * uSpeak * 0.45);
+    // Subtle rose + crystalline high-band harmonic highlight during SPEAKING
+    col = mix(col, colRose, smoothstep(0.60, 0.95, vGlow) * uSpeak * (0.40 + uSpeechHigh * 0.38));
     col = mix(col, colCoral, uError * 0.90);
 
     // Fine optical segmentation in THINKING, sleek continuous waveforms in LISTENING & SPEAKING
@@ -116,6 +119,7 @@ export function NeuralAuraStateField() {
           uSpeak: { value: 0 },
           uError: { value: 0 },
           uVisualEnergy: { value: 0 },
+          uSpeechHigh: { value: 0 },
           uRingIdx: { value: idx },
           uOpacity: { value: 0.08 },
         },
@@ -226,12 +230,22 @@ export function NeuralAuraStateField() {
     const { listen, think, speak, error } = blends.current;
 
     // Strictly separate real Web Audio FFT amplitude from simulated fallback cadence
-    const hasLiveAudio = audioEnergySource === 'live-audio' && audioEnergy > 0.001;
+    const hasLiveSpeechBand =
+      neuralSpeechState.active &&
+      (neuralSpeechState.mode === 'word-viseme-fft' ||
+        neuralSpeechState.mode === 'spectral-fft' ||
+        neuralSpeechState.mode === 'mic-fft');
+    const hasLiveAudio = (audioEnergySource === 'live-audio' && audioEnergy > 0.001) || hasLiveSpeechBand;
     const simulatedCadence =
       !hasLiveAudio && speak > 0.02
         ? 0.44 + 0.34 * Math.sin(t * 7.2) + 0.22 * Math.cos(t * 11.4)
         : 0;
-    const visualEnergy = hasLiveAudio ? audioEnergy : simulatedCadence;
+    const visualEnergy = hasLiveSpeechBand
+      ? Math.max(audioEnergy, neuralSpeechState.rms)
+      : hasLiveAudio
+        ? audioEnergy
+        : simulatedCadence;
+    const speechHigh = hasLiveSpeechBand && speak > 0.02 ? neuralSpeechState.highBand : 0;
 
     rings.forEach((r, idx) => {
       const u = r.mat.uniforms;
@@ -241,6 +255,7 @@ export function NeuralAuraStateField() {
       u.uSpeak.value = speak;
       u.uError.value = error;
       u.uVisualEnergy.value = visualEnergy;
+      u.uSpeechHigh.value = speechHigh;
 
       const idleBase = idx === 0 ? 0.06 : 0.02;
       const activeBoost =

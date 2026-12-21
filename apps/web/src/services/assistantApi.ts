@@ -1,4 +1,5 @@
 import type { AssistantActionHint, BackendHealthInfo } from '../store/useExperienceStore';
+import type { VisemeKeyframe } from '../scene/avatar/neural-aura/speechArticulation';
 
 export interface HistoryTurn {
   role: 'user' | 'assistant';
@@ -19,6 +20,8 @@ export interface SynthesizedSpeechPayload {
   provider: string;
   voice: string;
   contentType: string;
+  timingSource: 'edge_word_boundary' | 'audio_fft_only';
+  visemes: VisemeKeyframe[];
 }
 
 /**
@@ -165,13 +168,61 @@ export async function streamAssistantChat({
   return { fullText: fullText.trim(), provider: activeProvider, fallback: usedFallback };
 }
 
+function decodeBase64ToArrayBuffer(b64: string): ArrayBuffer {
+  const binary = window.atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(new ArrayBuffer(len));
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
 /**
- * Fetches real synthesized female voice audio bytes from FastAPI `POST /api/tts`.
+ * Fetches real synthesized female voice audio + word-boundary derived viseme timeline
+ * from FastAPI `POST /api/tts/rich`, falling back transparently to raw `POST /api/tts`.
  */
 export async function synthesizeFemaleVoice(
   text: string,
   signal?: AbortSignal,
 ): Promise<SynthesizedSpeechPayload> {
+  // Primary path: rich TTS returning audio + honest timing_source + WordBoundary visemes
+  try {
+    const richRes = await fetch('/api/tts/rich', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal,
+    });
+    if (richRes.ok) {
+      const json = (await richRes.json()) as {
+        audio_base64: string;
+        media_type?: string;
+        provider?: string;
+        voice?: string;
+        timing_source?: string;
+        visemes?: VisemeKeyframe[];
+      };
+      const audioBuffer = decodeBase64ToArrayBuffer(json.audio_base64);
+      if (audioBuffer.byteLength >= 256) {
+        return {
+          audioBuffer,
+          provider: json.provider ?? 'edge_tts',
+          voice: json.voice ?? 'Female Neural',
+          contentType: json.media_type ?? 'audio/mpeg',
+          timingSource:
+            json.timing_source === 'edge_word_boundary' && Array.isArray(json.visemes) && json.visemes.length > 0
+              ? 'edge_word_boundary'
+              : 'audio_fft_only',
+          visemes: Array.isArray(json.visemes) ? json.visemes : [],
+        };
+      }
+    }
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    // Fall through cleanly to raw `/api/tts`
+  }
+
   const res = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -193,5 +244,7 @@ export async function synthesizeFemaleVoice(
     provider: res.headers.get('X-TTS-Provider') ?? 'edge_tts',
     voice: res.headers.get('X-TTS-Voice') ?? 'Female Neural',
     contentType: res.headers.get('Content-Type') ?? 'audio/mpeg',
+    timingSource: 'audio_fft_only',
+    visemes: [],
   };
 }

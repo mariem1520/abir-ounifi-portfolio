@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEMO_STUDIO_HOME } from '../../data/recreationData';
 import type { PortfolioSectionId } from '../../data/abirPortfolioData';
+import { useExperienceStore } from '../../store/useExperienceStore';
 
 interface IncomingTransmissionCardProps {
   onNavigateSection?: (section: PortfolioSectionId) => void;
@@ -12,12 +13,17 @@ interface IncomingTransmissionCardProps {
  * allowing visitors to jump straight to About, Projects, or Contact.
  */
 export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmissionCardProps) {
+  const reducedMotion = useExperienceStore((s) => s.reducedMotion);
   const [cursorOn, setCursorOn] = useState(true);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setCursorOn(true);
+      return;
+    }
     const id = window.setInterval(() => setCursorOn((v) => !v), 530);
     return () => window.clearInterval(id);
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <section
@@ -42,7 +48,7 @@ export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmis
       <div className="rz-scanlines pointer-events-none absolute inset-0" aria-hidden="true" />
 
       {/* Foreground Copy */}
-      <div className="relative z-10 max-w-[490px]">
+      <div className="relative z-10 max-w-[520px]">
         <p className="rz-mono text-[10px] tracking-[0.18em] text-[#00d4ff]/85 lowercase sm:text-[10.5px]">
           {DEMO_STUDIO_HOME.transmissionEyebrow}
         </p>
@@ -63,24 +69,44 @@ export function IncomingTransmissionCard({ onNavigateSection }: IncomingTransmis
         </p>
 
         <p className="mt-4 text-[13px] leading-[1.58] text-[#7c92ad] lowercase sm:text-[13.5px]">
-          {DEMO_STUDIO_HOME.introSegments.map((seg, i) =>
-            seg.emphasis && seg.target && onNavigateSection ? (
-              <button
-                key={i}
-                type="button"
-                onClick={() => onNavigateSection(seg.target!)}
-                className="cursor-pointer font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
-              >
-                {seg.text}
-              </button>
-            ) : seg.emphasis ? (
-              <span key={i} className="font-medium text-[#00d4ff]">
-                {seg.text}
-              </span>
-            ) : (
-              <span key={i}>{seg.text}</span>
-            ),
-          )}
+          {DEMO_STUDIO_HOME.introSegments.map((seg, i) => {
+            const nextSeg = DEMO_STUDIO_HOME.introSegments[i + 1];
+            const prevSeg = DEMO_STUDIO_HOME.introSegments[i - 1];
+            // Keep trailing punctuation (`,` or `.`) attached to the preceding button so it never orphans onto a new line
+            const leadingPunct =
+              prevSeg?.emphasis && (seg.text.startsWith(',') || seg.text.startsWith('.'))
+                ? seg.text[0]
+                : '';
+            const trimmedText = leadingPunct ? seg.text.slice(1) : seg.text;
+            const attachedPunct =
+              seg.emphasis && nextSeg && (nextSeg.text.startsWith(',') || nextSeg.text.startsWith('.'))
+                ? nextSeg.text[0]
+                : '';
+
+            if (seg.emphasis && seg.target && onNavigateSection) {
+              return (
+                <span key={i} className="whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSection(seg.target!)}
+                    className="inline cursor-pointer p-0 align-baseline font-medium text-[#00d4ff] underline-offset-4 transition hover:text-[#7cf6ff] hover:underline"
+                  >
+                    {seg.text}
+                  </button>
+                  {attachedPunct}
+                </span>
+              );
+            }
+            if (seg.emphasis) {
+              return (
+                <span key={i} className="whitespace-nowrap font-medium text-[#00d4ff]">
+                  {seg.text}
+                  {attachedPunct}
+                </span>
+              );
+            }
+            return trimmedText ? <span key={i}>{trimmedText}</span> : null;
+          })}
           <span
             aria-hidden="true"
             className={`ml-1 inline-block h-[13px] w-[7px] translate-y-[2px] bg-[#00d4ff] transition-opacity duration-100 ${

@@ -263,11 +263,30 @@
   text-shadow: 0 0 22px rgba(0, 212, 255, 0.28);
 }
 
+/* Keyboard accessibility: clear, refined cyan focus indicator */
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid rgba(0, 212, 255, 0.88);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   .rz-pulse-dot,
   .rz-tx-caret,
   .rz-orbit-cw,
-  .rz-orbit-ccw {
-    animation: none;
+  .rz-orbit-ccw,
+  .animate-pulse,
+  .animate-spin,
+  .animate-bounce {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
