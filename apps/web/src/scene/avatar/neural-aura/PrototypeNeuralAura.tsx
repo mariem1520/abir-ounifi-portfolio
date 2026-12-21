@@ -160,9 +160,9 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   cloudGeo.setAttribute('aMouth', new THREE.Float32BufferAttribute(data.cloud.mouthWeight, 1));
   cloudGeo.setAttribute('aSeed', new THREE.BufferAttribute(cloudSeeds, 1));
 
-  // 5. 36 Sweeping Dual-Tone Flowing Neural Filaments Streaming Behind Occiput & Neck (Ref 1 + Ref 2!)
-  const strandCount = 36;
-  const segsPerStrand = 28;
+  // 5. 44 Multi-Scale Organic Flowing Neural Filaments Streaming Behind Occiput & Neck (Ref 1 + Ref 2!)
+  const strandCount = 44;
+  const segsPerStrand = 30;
   const stPos: number[] = [];
   const stAlong: number[] = [];
   const stStrand: number[] = [];
@@ -172,17 +172,19 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   let vOffset = 0;
   for (let st = 0; st < strandCount; st++) {
     const f = st / (strandCount - 1);
-    const y0 = -1.30 + f * 2.15;
-    // Anchor organically along rear cranium, cognitive cortex edge, temple, and slender neck
-    const z0 = -0.35 - rand() * 0.45;
-    const x0 = (rand() - 0.5) * 0.82;
-    const len = 1.65 + rand() * 1.55;
-    const isAmber = f > 0.42 && f < 0.88 && rand() < 0.34 ? 1.0 : 0.0;
+    const y0 = -1.36 + f * 2.24;
+    // Anchor organically along rear cranium, cognitive cortex edge, temple, ear & slender neck
+    const z0 = -0.32 - rand() * 0.48;
+    const x0 = (rand() - 0.5) * 0.86;
+    // Varied organic reach: mix of sweeping long gossamer trails & delicate mid-range whispers
+    const len = 1.45 + rand() * 1.90;
+    const isAmber = f > 0.38 && f < 0.90 && rand() < 0.32 ? 1.0 : 0.0;
+    const arcLift = (f - 0.45) * 0.42;
 
     const p0 = new THREE.Vector3(x0, y0, z0);
-    const p1 = new THREE.Vector3(x0 + (rand() - 0.5) * 0.42, y0 + (rand() - 0.42) * 0.38, z0 - len * 0.34);
-    const p2 = new THREE.Vector3(x0 + (rand() - 0.5) * 0.72, y0 + (rand() - 0.40) * 0.62, z0 - len * 0.70);
-    const p3 = new THREE.Vector3(x0 + (rand() - 0.5) * 0.96, y0 + (rand() - 0.38) * 0.84, z0 - len * 1.06);
+    const p1 = new THREE.Vector3(x0 + (rand() - 0.5) * 0.48, y0 + arcLift * 0.35 + (rand() - 0.42) * 0.36, z0 - len * 0.32);
+    const p2 = new THREE.Vector3(x0 + (rand() - 0.5) * 0.84, y0 + arcLift * 0.72 + (rand() - 0.40) * 0.64, z0 - len * 0.68);
+    const p3 = new THREE.Vector3(x0 + (rand() - 0.5) * 1.12, y0 + arcLift + (rand() - 0.38) * 0.88, z0 - len * 1.08);
     const curve = new THREE.CubicBezierCurve3(p0, p1, p2, p3);
     const pts = curve.getPoints(segsPerStrand);
 
@@ -206,20 +208,50 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   streamGeo.setAttribute('aIsAmber', new THREE.Float32BufferAttribute(stAmber, 1));
   streamGeo.setIndex(stIdx);
 
-  // 6. Cinematic Layered Depth-of-Field Bokeh Orbs (68 restrained cyan & warm amber floating spheres)
-  const bokehCount = 68;
+  // 6. Deep-Space Parallax Peripheral Neural Web (adds refined 3D spatial depth on cursor movement!)
+  const periNodes: THREE.Vector3[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + rand() * 0.35;
+    const rad = 1.48 + rand() * 1.35;
+    const py = -1.45 + rand() * 2.85;
+    const pz = -1.35 - rand() * 1.15;
+    periNodes.push(new THREE.Vector3(Math.cos(a) * rad, py, pz));
+  }
+  const periPos: number[] = [];
+  const periCol: number[] = [];
+  const cPeriCyan = new THREE.Color('#22d3ee');
+  const cPeriAmber = new THREE.Color('#fbbf24');
+  for (let i = 0; i < periNodes.length; i++) {
+    for (let j = i + 1; j < periNodes.length; j++) {
+      const d = periNodes[i].distanceTo(periNodes[j]);
+      if (d > 0.75 && d < 1.55 && periPos.length < 22 * 6) {
+        periPos.push(
+          periNodes[i].x, periNodes[i].y, periNodes[i].z,
+          periNodes[j].x, periNodes[j].y, periNodes[j].z,
+        );
+        const c = (i + j) % 5 === 0 ? cPeriAmber : cPeriCyan;
+        periCol.push(c.r * 0.25, c.g * 0.25, c.b * 0.25, c.r * 0.65, c.g * 0.65, c.b * 0.65);
+      }
+    }
+  }
+  const peripheralWebGeo = new THREE.BufferGeometry();
+  peripheralWebGeo.setAttribute('position', new THREE.Float32BufferAttribute(periPos, 3));
+  peripheralWebGeo.setAttribute('color', new THREE.Float32BufferAttribute(periCol, 3));
+
+  // 7. Cinematic Layered Depth-of-Field Bokeh Orbs (74 restrained cyan & warm amber floating spheres)
+  const bokehCount = 74;
   const bPos = new Float32Array(bokehCount * 3);
   const bSize = new Float32Array(bokehCount);
   const bPhase = new Float32Array(bokehCount);
   const bAmber = new Float32Array(bokehCount);
   for (let i = 0; i < bokehCount; i++) {
     const angle = rand() * Math.PI * 2;
-    const rad = 0.85 + rand() * 1.95;
+    const rad = 0.85 + rand() * 1.98;
     bPos[i * 3] = Math.cos(angle) * rad * 1.05;
     bPos[i * 3 + 1] = -1.65 + rand() * 3.15;
-    bPos[i * 3 + 2] = -1.75 + rand() * 3.05;
+    bPos[i * 3 + 2] = -1.85 + rand() * 3.15;
     // Mix of subtle medium bokeh and rare foreground luminous orbs
-    bSize[i] = rand() > 0.82 ? 0.62 + rand() * 0.44 : 0.24 + rand() * 0.32;
+    bSize[i] = rand() > 0.82 ? 0.64 + rand() * 0.44 : 0.24 + rand() * 0.32;
     bPhase[i] = rand() * 12.0;
     bAmber[i] = rand() < 0.34 ? 1.0 : 0.0;
   }
@@ -229,7 +261,18 @@ function buildNeuralAuraGeometries(data: NeuralAuraGeometryData) {
   bokehGeo.setAttribute('aPhase', new THREE.BufferAttribute(bPhase, 1));
   bokehGeo.setAttribute('aIsAmber', new THREE.BufferAttribute(bAmber, 1));
 
-  return { edgeGeo, veilGeo, cyanChordGeo, amberChordGeo, cloudGeo, streamGeo, bokehGeo, cloudCount, bokehCount };
+  return {
+    edgeGeo,
+    veilGeo,
+    cyanChordGeo,
+    amberChordGeo,
+    cloudGeo,
+    streamGeo,
+    peripheralWebGeo,
+    bokehGeo,
+    cloudCount,
+    bokehCount,
+  };
 }
 
 /**
@@ -248,6 +291,7 @@ export function PrototypeNeuralAura() {
   const rootRef = useRef<THREE.Group>(null);
   const pivotRef = useRef<THREE.Group>(null);
   const bokehRef = useRef<THREE.Points>(null);
+  const peripheralWebRef = useRef<THREE.LineSegments>(null);
   const eyeSparkLRef = useRef<THREE.Mesh>(null);
   const eyeSparkRRef = useRef<THREE.Mesh>(null);
 
@@ -349,6 +393,14 @@ export function PrototypeNeuralAura() {
       blending: THREE.AdditiveBlending,
     });
 
+    const peripheralWebMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
     return {
       ...geos,
       edgeMat,
@@ -359,6 +411,7 @@ export function PrototypeNeuralAura() {
       bokehMat,
       veilMat,
       eyeSparkMat,
+      peripheralWebMat,
     };
   }, [data]);
 
@@ -371,6 +424,7 @@ export function PrototypeNeuralAura() {
       built.amberChordGeo.dispose();
       built.cloudGeo.dispose();
       built.streamGeo.dispose();
+      built.peripheralWebGeo.dispose();
       built.bokehGeo.dispose();
       built.edgeMat.dispose();
       built.cyanChordMat.dispose();
@@ -380,6 +434,7 @@ export function PrototypeNeuralAura() {
       built.bokehMat.dispose();
       built.veilMat.dispose();
       built.eyeSparkMat.dispose();
+      built.peripheralWebMat.dispose();
     };
   }, [built]);
 
@@ -433,12 +488,20 @@ export function PrototypeNeuralAura() {
       pivotRef.current.rotation.z = THREE.MathUtils.lerp(pivotRef.current.rotation.z, targetRoll, dt * 3.0);
     }
 
-    // 3. Subtle depth-of-field bokeh parallax responding to pointer motion
+    // 3. Subtle depth-of-field bokeh & peripheral deep-space neural web parallax responding to cursor
     if (bokehRef.current) {
-      const px = reducedMotion ? 0 : -pointer.x * 0.16;
-      const py = reducedMotion ? 0 : -pointer.y * 0.11;
+      const px = reducedMotion ? 0 : -pointer.x * 0.18;
+      const py = reducedMotion ? 0 : -pointer.y * 0.12;
       bokehRef.current.position.x = THREE.MathUtils.lerp(bokehRef.current.position.x, px, dt * 2.5);
       bokehRef.current.position.y = THREE.MathUtils.lerp(bokehRef.current.position.y, py, dt * 2.5);
+    }
+    if (peripheralWebRef.current) {
+      const wx = reducedMotion ? 0 : -pointer.x * 0.24;
+      const wy = reducedMotion ? 0 : -pointer.y * 0.15;
+      peripheralWebRef.current.position.x = THREE.MathUtils.lerp(peripheralWebRef.current.position.x, wx, dt * 2.2);
+      peripheralWebRef.current.position.y = THREE.MathUtils.lerp(peripheralWebRef.current.position.y, wy, dt * 2.2);
+      peripheralWebRef.current.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.12) * 0.12;
+      built.peripheralWebMat.opacity = 0.14 + think * 0.14 + listen * 0.08;
     }
 
     // 4. Whisper-delicate ocular starlight blink
@@ -492,7 +555,8 @@ export function PrototypeNeuralAura() {
     <group ref={rootRef}>
       <NeuralAuraStateField />
 
-      {/* Layer 6: Soft cinematic cyan & warm amber depth-of-field bokeh orbs */}
+      {/* Layer 6: Deep-space parallax peripheral neural web & soft cyan/amber optical bokeh */}
+      <lineSegments ref={peripheralWebRef} geometry={built.peripheralWebGeo} material={built.peripheralWebMat} renderOrder={0} />
       <points ref={bokehRef} geometry={built.bokehGeo} material={built.bokehMat} renderOrder={1} />
 
       <group ref={pivotRef}>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 export type AssistantHudState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
+export type AudioEnergySource = 'none' | 'live-audio' | 'simulated';
 export type AvatarVariant =
   | 'p1-lattice'
   | 'p2-constellation'
@@ -29,6 +30,7 @@ interface ExperienceStoreState {
   avatarVariant: AvatarVariant;
   soundEnabled: boolean;
   audioEnergy: number;
+  audioEnergySource: AudioEnergySource;
   pointer: PointerVector;
 
   // Performance & Motion
@@ -49,7 +51,7 @@ interface ExperienceStoreState {
   setAssistantState: (state: AssistantHudState) => void;
   setAvatarVariant: (variant: AvatarVariant) => void;
   toggleSound: () => void;
-  setAudioEnergy: (energy: number) => void;
+  setAudioEnergy: (energy: number, source?: AudioEnergySource) => void;
   setPointer: (x: number, y: number) => void;
   setQualityTier: (tier: QualityTier) => void;
   setReducedMotion: (reduced: boolean) => void;
@@ -71,7 +73,7 @@ function detectInitialQualityTier(): QualityTier {
 }
 
 function detectInitialVariant(): AvatarVariant {
-  if (typeof window === 'undefined') return 'p1-lattice';
+  if (typeof window === 'undefined') return 'p4-neural-aura';
   const q = new URLSearchParams(window.location.search).get('prototype');
   if (
     q === 'p1-lattice' ||
@@ -82,7 +84,7 @@ function detectInitialVariant(): AvatarVariant {
   ) {
     return q;
   }
-  return 'p1-lattice';
+  return 'p4-neural-aura';
 }
 
 export const useExperienceStore = create<ExperienceStoreState>((set) => ({
@@ -90,6 +92,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   avatarVariant: detectInitialVariant(),
   soundEnabled: false,
   audioEnergy: 0,
+  audioEnergySource: 'none',
   pointer: { x: 0, y: 0 },
 
   qualityTier: detectInitialQualityTier(),
@@ -109,7 +112,8 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   setAssistantState: (assistantState) => set({ assistantState }),
   setAvatarVariant: (avatarVariant) => set({ avatarVariant }),
   toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
-  setAudioEnergy: (audioEnergy) => set({ audioEnergy }),
+  setAudioEnergy: (audioEnergy, source = 'live-audio') =>
+    set({ audioEnergy, audioEnergySource: audioEnergy > 0.001 ? source : 'none' }),
   setPointer: (x, y) => set({ pointer: { x, y } }),
   setQualityTier: (qualityTier) => set({ qualityTier }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),

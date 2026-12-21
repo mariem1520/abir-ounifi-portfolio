@@ -73,10 +73,10 @@ const PROTOTYPE_META: Record<
 
 const ALL_STATES: readonly AssistantHudState[] = ['idle', 'listening', 'thinking', 'speaking', 'error'];
 const ALL_VARIANTS: readonly AvatarVariant[] = [
+  'p4-neural-aura',
   'p1-lattice',
   'p2-constellation',
   'p3-filaments',
-  'p4-neural-aura',
   'legacy-a1',
 ];
 

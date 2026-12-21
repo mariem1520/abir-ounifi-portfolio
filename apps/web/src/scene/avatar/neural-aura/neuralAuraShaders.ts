@@ -90,40 +90,43 @@ export const P4_SURFACE_EDGE_FRAG = /* glsl */ `
   varying float vZ;
 
   void main() {
-    // Dominant palette: deep sapphire -> luminous electric cyan -> crystalline ice-white profile rim
-    vec3 colSapphire = vec3(0.04, 0.24, 0.78);
-    vec3 colCyan     = vec3(0.03, 0.85, 1.00);
-    vec3 colIceWhite = vec3(0.78, 0.97, 1.00);
-    // Restrained secondary accents: deep violet depth, subtle amber-gold cortex spark, soft rose vocal glow
-    vec3 colViolet   = vec3(0.48, 0.28, 0.94);
-    vec3 colAmber    = vec3(0.99, 0.68, 0.22);
-    vec3 colRose     = vec3(0.94, 0.38, 0.68);
-    vec3 colCoral    = vec3(0.98, 0.44, 0.46);
+    // Dominant palette: deep midnight sapphire -> luminous electric cyan -> crystalline ice-white profile rim
+    vec3 colDeepSapph = vec3(0.03, 0.16, 0.62);
+    vec3 colSapphire  = vec3(0.05, 0.34, 0.88);
+    vec3 colCyan      = vec3(0.02, 0.87, 1.00);
+    vec3 colIceWhite  = vec3(0.84, 0.98, 1.00);
+    // Restrained secondary accents: deep violet depth, crisp amber-gold cortex spark, soft rose vocal glow
+    vec3 colViolet    = vec3(0.44, 0.24, 0.92);
+    vec3 colAmber     = vec3(1.00, 0.72, 0.24);
+    vec3 colRose      = vec3(0.95, 0.40, 0.70);
+    vec3 colCoral     = vec3(0.98, 0.44, 0.46);
 
-    float front = smoothstep(-0.82, 0.78, vZ);
-    vec3 col = mix(colSapphire, colCyan, front * 0.78 + vSalience * 0.36);
-    col = mix(col, colViolet, (1.0 - front) * 0.45 + vDissolve * 0.22 + uThink * 0.18);
+    // Stronger volumetric 3D depth falloff: deep recessed sapphire back -> luminous cyan sculptural front
+    float front = smoothstep(-0.78, 0.78, vZ);
+    vec3 col = mix(colDeepSapph, colSapphire, smoothstep(-0.85, 0.15, vZ));
+    col = mix(col, colCyan, front * 0.84 + vSalience * 0.30);
+    col = mix(col, colViolet, (1.0 - front) * 0.46 + vDissolve * 0.24 + uThink * 0.18);
 
-    // Subtle warm golden-amber shimmer localized inside cognitive cortex pulses (Ref 1 + Ref 2 magic!)
-    float amberSignal = vCortex * vPulse * (0.28 + uThink * 0.72) * (1.0 - uListen * 0.65);
-    col = mix(col, colAmber, clamp(amberSignal, 0.0, 0.68));
+    // Restrained warm golden-amber shimmer localized inside cognitive cortex firing impulses
+    float amberSignal = vCortex * smoothstep(0.35, 1.0, vPulse) * (0.34 + uThink * 0.74) * (1.0 - uListen * 0.70);
+    col = mix(col, colAmber, clamp(amberSignal, 0.0, 0.72));
 
     // Whisper of rose-pink vocal warmth around sculpted lips during speaking
-    float roseSignal = vMouth * (0.18 + uSpeak * 0.56);
-    col = mix(col, colRose, clamp(roseSignal, 0.0, 0.48));
+    float roseSignal = vMouth * (0.16 + uSpeak * 0.56);
+    col = mix(col, colRose, clamp(roseSignal, 0.0, 0.46));
 
-    // Crisp crystalline white-cyan highlight along the outer feminine profile silhouette
-    float profileEdge = smoothstep(0.42, 0.95, vRim) * front;
-    col = mix(col, colIceWhite, clamp(profileEdge * 0.62 + vPulse * 0.36, 0.0, 0.82));
+    // Crystalline white-cyan edge highlight carving the delicate feminine facial silhouette
+    float profileEdge = smoothstep(0.38, 0.94, vRim) * front;
+    col = mix(col, colIceWhite, clamp(profileEdge * 0.72 + vPulse * 0.34, 0.0, 0.86));
 
     // Restrained warm coral signal in ERROR state
     col = mix(col, colCoral, uError * 0.88);
 
-    // Lower collarbone & far posterior dissolve cleanly into obsidian negative space
-    float bottomFade = smoothstep(-1.86, -1.28, vY);
-    float rearFade = 1.0 - smoothstep(0.45, 1.0, vDissolve) * (0.58 - uListen * 0.24);
-    float alpha = (0.11 + front * 0.22 + vSalience * 0.16 + profileEdge * 0.34 + vPulse * 0.26);
-    alpha *= (1.0 + uListen * 0.20 + uThink * 0.24 + uSpeak * 0.24);
+    // Lower collarbone & far posterior dissolve organically into obsidian negative space
+    float bottomFade = smoothstep(-1.86, -1.26, vY);
+    float rearFade = 1.0 - smoothstep(0.42, 1.0, vDissolve) * (0.64 - uListen * 0.26);
+    float alpha = (0.09 + front * 0.23 + vSalience * 0.15 + profileEdge * 0.38 + vPulse * 0.24);
+    alpha *= (1.0 + uListen * 0.20 + uThink * 0.22 + uSpeak * 0.24);
     alpha *= bottomFade * rearFade * uOpacityScale;
 
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.86));
@@ -150,10 +153,10 @@ export const P4_CHORD_VERT = /* glsl */ `
     // Gentle inward focus during LISTENING
     p *= (1.0 - uListen * 0.045);
 
-    // High-speed directional synaptic signal firing along each chord!
-    float speed = mix(2.2, 3.1, uIsAmber) + uThink * 4.4 + uSpeak * 2.8;
-    float impulse = sin(aAlong * 9.424 - uTime * speed + aPhase * 18.85);
-    vPulse = smoothstep(0.48, 1.0, impulse);
+    // High-speed localized synaptic action-potential pulse firing along each chord!
+    float speed = mix(2.0, 3.0, uIsAmber) + uThink * 4.6 + uSpeak * 2.8;
+    float wave = sin(aAlong * 10.2 - uTime * speed + aPhase * 18.85);
+    vPulse = pow(smoothstep(0.42, 1.0, wave), 1.6);
     vAlong = aAlong;
     vY = p.y;
 
@@ -174,25 +177,25 @@ export const P4_CHORD_FRAG = /* glsl */ `
   varying float vY;
 
   void main() {
-    vec3 colCyan   = vec3(0.06, 0.82, 1.00);
-    vec3 colBlue   = vec3(0.14, 0.42, 0.96);
-    vec3 colAmber  = vec3(1.00, 0.72, 0.24);
-    vec3 colGoldHi = vec3(1.00, 0.93, 0.72);
+    vec3 colCyan   = vec3(0.06, 0.85, 1.00);
+    vec3 colBlue   = vec3(0.12, 0.40, 0.96);
+    vec3 colAmber  = vec3(1.00, 0.68, 0.20);
+    vec3 colGoldHi = vec3(1.00, 0.96, 0.82);
     vec3 colCoral  = vec3(0.98, 0.44, 0.46);
 
-    vec3 baseCyan = mix(colBlue, colCyan, 0.45 + vPulse * 0.55);
-    vec3 baseAmber = mix(colAmber, colGoldHi, vPulse * 0.75);
+    vec3 baseCyan = mix(colBlue, colCyan, 0.42 + vPulse * 0.58);
+    vec3 baseAmber = mix(colAmber, colGoldHi, vPulse * 0.88);
     // In LISTENING, amber softly cools toward attentive electric cyan; in THINKING amber ignites brightly!
-    float amberMix = uIsAmber * (1.0 - uListen * 0.55);
+    float amberMix = uIsAmber * (1.0 - uListen * 0.60);
     vec3 col = mix(baseCyan, baseAmber, amberMix);
     col = mix(col, colCoral, uError * 0.90);
 
     float edgeFade = sin(vAlong * 3.14159);
     float bottomFade = smoothstep(-1.82, -1.22, vY);
-    float stateBoost = mix(1.0 + uListen * 0.35 + uSpeak * 0.25, 0.85 + uThink * 0.85 + uSpeak * 0.30, uIsAmber);
-    float alpha = (0.14 + vPulse * 0.62) * (0.35 + edgeFade * 0.65) * bottomFade * uOpacityScale * stateBoost;
+    float stateBoost = mix(1.0 + uListen * 0.35 + uSpeak * 0.25, 0.82 + uThink * 0.92 + uSpeak * 0.28, uIsAmber);
+    float alpha = (0.11 + vPulse * 0.70) * (0.30 + edgeFade * 0.70) * bottomFade * uOpacityScale * stateBoost;
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.90));
   }
 `;
 
@@ -336,20 +339,29 @@ export const P4_STREAM_VERT = /* glsl */ `
   void main() {
     vec3 p = position;
 
-    float tail = aAlong * aAlong;
-    float speed = 1.05 + uThink * 1.4 + uSpeak * (1.5 + uVisualEnergy * 0.9);
-    float swayY = sin(uTime * speed - aAlong * 5.4 + aStrand * 6.2831) * (0.11 + uSpeak * 0.07) * tail;
-    float swayZ = cos(uTime * (speed * 0.78) - aAlong * 4.2 + aStrand * 8.4) * 0.085 * tail;
+    float tail = pow(aAlong, 1.65);
+    float speed = 0.95 + uThink * 1.35 + uSpeak * (1.45 + uVisualEnergy * 0.9);
+    // Dual-harmonic organic fluid ribbon sway (graceful silk-like cosmic drift, never rigid!)
+    float swayY =
+      (sin(uTime * speed - aAlong * 5.2 + aStrand * 6.2831) * 0.72 +
+       sin(uTime * (speed * 1.65) - aAlong * 9.5 + aStrand * 13.4) * 0.28) *
+      (0.12 + uSpeak * 0.075) *
+      tail;
+    float swayZ =
+      (cos(uTime * (speed * 0.76) - aAlong * 4.4 + aStrand * 8.4) * 0.75 +
+       cos(uTime * (speed * 1.35) - aAlong * 8.1 + aStrand * 4.9) * 0.25) *
+      0.095 *
+      tail;
 
     // LISTENING: streams gently draw closer toward the feminine silhouette
-    p.z += uListen * 0.36 * tail;
+    p.z += uListen * 0.42 * tail;
     p.y += swayY;
-    p.x += swayZ * 0.65;
+    p.x += swayZ * 0.68;
 
-    // Traveling photon ribbons streaming out along every neural curve!
-    float photonFreq = 10.5 + aIsAmber * 3.0;
-    float photonSpeed = 2.4 + uThink * 3.8 + uSpeak * 3.4;
-    vPulse = smoothstep(0.50, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 14.0));
+    // Crisp traveling photon beads gliding smoothly out from occiput & neck into deep space
+    float photonFreq = 11.5 + aIsAmber * 3.2;
+    float photonSpeed = 2.3 + uThink * 3.8 + uSpeak * 3.4;
+    vPulse = pow(smoothstep(0.46, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 16.0)), 1.5);
 
     vAlong = aAlong;
     vStrand = aStrand;
@@ -444,8 +456,11 @@ export const P4_BOKEH_FRAG = /* glsl */ `
     float r = length(d);
     if (r > 0.5) discard;
 
-    // Authentic soft cinematic optical bokeh disc with gentle edge softness (no harsh circle!)
-    float softDisc = smoothstep(0.50, 0.14, r) * 0.58 + exp(-r * r * 12.0) * 0.48;
+    // Authentic soft cinematic optical bokeh disc with gentle luminous lens halo
+    float innerSoft = smoothstep(0.48, 0.10, r) * 0.46;
+    float rimLens = exp(-pow((r - 0.32) / 0.11, 2.0)) * 0.24;
+    float coreGlow = exp(-r * r * 14.0) * 0.46;
+    float softDisc = innerSoft + rimLens + coreGlow;
 
     vec3 colCyan  = vec3(0.08, 0.78, 1.00);
     vec3 colAmber = vec3(1.00, 0.66, 0.22);
