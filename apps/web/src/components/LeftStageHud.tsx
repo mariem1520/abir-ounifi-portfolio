@@ -99,6 +99,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const ttsSyncMode = useExperienceStore((s) => s.ttsSyncMode);
   const micStatus = useExperienceStore((s) => s.micStatus);
   const backendHealth = useExperienceStore((s) => s.backendHealth);
+  const rendererMode = useExperienceStore((s) => s.rendererMode);
   const setRoute = useExperienceStore((s) => s.setRoute);
   const infoPopoverOpen = useExperienceStore((s) => s.infoPopoverOpen);
   const setInfoPopoverOpen = useExperienceStore((s) => s.setInfoPopoverOpen);
@@ -394,7 +395,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
 
             <div className="mt-3.5 flex items-center justify-between border-t border-cyan-400/12 pt-2.5">
               <span className="rz-mono text-[9px] tracking-[0.13em] text-slate-500 uppercase">
-                verified knowledge · cc0 shaders
+                verified knowledge · {rendererMode === 'webgl2' ? 'webgl2 gpu' : 'hd 2d neural'}
               </span>
               <button
                 type="button"

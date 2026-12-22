@@ -18,6 +18,7 @@ export type AvatarVariant =
   | 'p4-neural-aura'
   | 'legacy-a1';
 export type QualityTier = 'high' | 'medium' | 'eco';
+export type StageRendererMode = 'webgl2' | 'canvas2d-fallback';
 export type PortfolioRoute =
   | 'home'
   | 'about'
@@ -86,6 +87,7 @@ interface ExperienceStoreState {
   // Performance & Motion
   qualityTier: QualityTier;
   reducedMotion: boolean;
+  rendererMode: StageRendererMode;
 
   // Preloader & Reveal
   preloaderDone: boolean;
@@ -121,6 +123,7 @@ interface ExperienceStoreState {
 
   setQualityTier: (tier: QualityTier) => void;
   setReducedMotion: (reduced: boolean) => void;
+  setRendererMode: (mode: StageRendererMode) => void;
   completePreloader: () => void;
   replayPreloader: () => void;
   setRoute: (route: PortfolioRoute) => void;
@@ -177,6 +180,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
     typeof window !== 'undefined'
       ? Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       : false,
+  rendererMode: 'webgl2',
 
   preloaderDone: false,
   preloaderRunId: 1,
@@ -216,6 +220,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
 
   setQualityTier: (qualityTier) => set({ qualityTier }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
+  setRendererMode: (rendererMode) => set({ rendererMode }),
   completePreloader: () => set({ preloaderDone: true }),
   replayPreloader: () =>
     set((s) => ({

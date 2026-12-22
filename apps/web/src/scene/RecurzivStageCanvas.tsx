@@ -15,36 +15,50 @@ import {
 } from './avatar/neural-aura/useNeuralAuraData';
 import { useExperienceStore } from '../store/useExperienceStore';
 
+interface WebGL2ProbeResult {
+  supported: boolean;
+  antialias: boolean;
+}
+
 /**
  * Verifies WebGL 2 availability (required by Three.js r175+) without leaking contexts.
- * Immediately disposes the probe context via `WEBGL_lose_context` so React StrictMode
- * never consumes Chrome's per-process WebGL context budget.
+ * Probes with antialias first, then without antialias (some restricted Chrome GPU profiles
+ * support non-MSAA WebGL 2 even when MSAA fails). Immediately releases the probe context.
  */
-let cachedWebGL2Support: boolean | null = null;
-function supportsWebGL2(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (cachedWebGL2Support !== null) return cachedWebGL2Support;
+let cachedWebGL2Probe: WebGL2ProbeResult | null = null;
+function probeWebGL2(): WebGL2ProbeResult {
+  if (typeof window === 'undefined') return { supported: false, antialias: false };
+  if (cachedWebGL2Probe !== null) return cachedWebGL2Probe;
+
   try {
     if (!window.WebGL2RenderingContext) {
-      cachedWebGL2Support = false;
-      return false;
+      cachedWebGL2Probe = { supported: false, antialias: false };
+      return cachedWebGL2Probe;
     }
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', {
-      failIfMajorPerformanceCaveat: false,
-      powerPreference: 'default',
-    });
-    if (!gl) {
-      cachedWebGL2Support = false;
-      return false;
+
+    const attempts: WebGLContextAttributes[] = [
+      { antialias: true, alpha: false, depth: true, stencil: false, failIfMajorPerformanceCaveat: false, powerPreference: 'default' },
+      { antialias: false, alpha: false, depth: true, stencil: false, failIfMajorPerformanceCaveat: false, powerPreference: 'default' },
+      { failIfMajorPerformanceCaveat: false },
+    ];
+
+    for (const attrs of attempts) {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2', attrs);
+      if (gl) {
+        const actualAttrs = gl.getContextAttributes();
+        const aa = Boolean(actualAttrs?.antialias);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        cachedWebGL2Probe = { supported: true, antialias: aa };
+        return cachedWebGL2Probe;
+      }
     }
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    cachedWebGL2Support = true;
-    return true;
   } catch {
-    cachedWebGL2Support = false;
-    return false;
+    // Fall through cleanly to Canvas 2D visual-twin engine
   }
+
+  cachedWebGL2Probe = { supported: false, antialias: false };
+  return cachedWebGL2Probe;
 }
 
 interface BoundaryProps {
@@ -58,8 +72,8 @@ interface BoundaryState {
 
 /**
  * Isolates WebGL / Three.js renderer errors so a blocked GPU, WebGL1-only driver,
- * or shader/context failure in Chrome falls back cleanly to the live Canvas 2D
- * Neural Aura renderer instead of hiding the agent or crashing the portfolio.
+ * or shader/context failure in Chrome transitions seamlessly to the HD Canvas 2D
+ * visual-twin P4 Neural Aura engine instead of hiding the agent or crashing React.
  */
 class WebGLErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   public state: BoundaryState = { hasError: false };
@@ -69,7 +83,7 @@ class WebGLErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   }
 
   public componentDidCatch(error: unknown): void {
-    console.warn('[RecurzivStageCanvas] WebGL renderer error caught; activating 2D Neural Aura fallback:', error);
+    console.warn('[RecurzivStageCanvas] WebGL renderer error caught; activating HD 2D Neural Aura engine:', error);
     this.props.onError();
   }
 
@@ -84,7 +98,8 @@ class WebGLErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 /**
  * Persistent single root 3D stage mounted once across the entire application lifecycle.
  * Renders P4 · Neural Aura (plus preserved P1/P2/P3/A1 comparison models) via Three.js WebGL 2
- * with Chrome-safe context management, `webglcontextlost` recovery, and automatic Canvas 2D fallback.
+ * with Chrome-safe context management, `webglcontextlost` recovery, and an exact-visual-match
+ * HD Canvas 2D Neural Aura fallback when Chrome disables or blocks WebGL 2.
  */
 export function RecurzivStageCanvas() {
   const qualityTier = useExperienceStore((s) => s.qualityTier);
@@ -92,13 +107,20 @@ export function RecurzivStageCanvas() {
   const setQualityTier = useExperienceStore((s) => s.setQualityTier);
   const setPointer = useExperienceStore((s) => s.setPointer);
   const setReducedMotion = useExperienceStore((s) => s.setReducedMotion);
+  const setRendererMode = useExperienceStore((s) => s.setRendererMode);
 
-  const [webglAvailable] = useState(() => supportsWebGL2());
+  const [webglProbe] = useState(() => probeWebGL2());
   const [webglFailed, setWebglFailed] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [tabVisible, setTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState !== 'hidden',
   );
+
+  const useWebGL = webglProbe.supported && !webglFailed;
+
+  useEffect(() => {
+    setRendererMode(useWebGL && !contextLost ? 'webgl2' : 'canvas2d-fallback');
+  }, [useWebGL, contextLost, setRendererMode]);
 
   useEffect(() => {
     preloadNeuralAuraData().catch(() => {
@@ -143,14 +165,13 @@ export function RecurzivStageCanvas() {
   const handleCanvasCreated = useCallback(
     ({ gl }: { gl: { domElement: HTMLCanvasElement; setSize: (w: number, h: number, updateStyle?: boolean) => void } }) => {
       const dom = gl.domElement;
-      // Ensure immediate full-viewport sizing in Chrome without waiting for a deferred ResizeObserver tick
       if (dom.clientWidth === 300 && dom.clientHeight === 150 && window.innerWidth > 300) {
         gl.setSize(window.innerWidth, window.innerHeight, false);
       }
 
       const onLost = (ev: Event) => {
         ev.preventDefault();
-        console.warn('[RecurzivStageCanvas] WebGL context lost; displaying live 2D Neural Aura fallback while awaiting restore.');
+        console.warn('[RecurzivStageCanvas] WebGL context lost; activating HD 2D Neural Aura engine while awaiting restore.');
         setContextLost(true);
       };
       const onRestored = () => {
@@ -166,8 +187,6 @@ export function RecurzivStageCanvas() {
 
   const dpr: [number, number] =
     qualityTier === 'high' ? [1, 1.75] : qualityTier === 'medium' ? [1, 1.25] : [0.85, 1];
-
-  const useWebGL = webglAvailable && !webglFailed;
 
   return (
     <div
@@ -187,7 +206,7 @@ export function RecurzivStageCanvas() {
             resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
             camera={{ position: [0, 0.05, 5.1], fov: 38, near: 0.1, far: 45 }}
             gl={{
-              antialias: qualityTier !== 'eco',
+              antialias: webglProbe.antialias && qualityTier !== 'eco',
               alpha: false,
               powerPreference: 'default',
               failIfMajorPerformanceCaveat: false,
@@ -234,7 +253,7 @@ export function RecurzivStageCanvas() {
         <NeuralAuraCanvas2DFallback />
       )}
 
-      {/* Seamless 2D Neural Aura overlay if WebGL context is temporarily lost in Chrome */}
+      {/* Seamless HD 2D Neural Aura overlay if WebGL context is temporarily lost in Chrome */}
       {useWebGL && contextLost && (
         <div className="pointer-events-none fixed inset-0 z-10">
           <NeuralAuraCanvas2DFallback />
