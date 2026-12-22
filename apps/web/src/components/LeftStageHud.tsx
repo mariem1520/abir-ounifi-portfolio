@@ -4,6 +4,7 @@ import {
   useExperienceStore,
   type AssistantHudState,
   type AvatarVariant,
+  type AvatarViewPreset,
 } from '../store/useExperienceStore';
 
 interface LeftStageHudProps {
@@ -100,6 +101,8 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const micStatus = useExperienceStore((s) => s.micStatus);
   const backendHealth = useExperienceStore((s) => s.backendHealth);
   const rendererMode = useExperienceStore((s) => s.rendererMode);
+  const avatarViewPreset = useExperienceStore((s) => s.avatarViewPreset);
+  const setAvatarViewPreset = useExperienceStore((s) => s.setAvatarViewPreset);
   const setRoute = useExperienceStore((s) => s.setRoute);
   const infoPopoverOpen = useExperienceStore((s) => s.infoPopoverOpen);
   const setInfoPopoverOpen = useExperienceStore((s) => s.setInfoPopoverOpen);
@@ -387,6 +390,44 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
                       }`}
                     >
                       {st}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* View Angle Diagnostic Selector (Presenter / Front / 3/4 Profile) */}
+            <div className="mt-3 border-t border-cyan-400/12 pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="rz-mono text-[9.5px] tracking-[0.14em] text-slate-300 uppercase">
+                  camera angle
+                </span>
+                <span className="rz-mono text-[8.5px] text-slate-500 lowercase">
+                  auto turns front when speaking
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Avatar view angle selector">
+                {(
+                  [
+                    ['presenter', 'Presenter'],
+                    ['front', 'Front'],
+                    ['three-quarter', '3/4 View'],
+                  ] as const satisfies readonly (readonly [AvatarViewPreset, string])[]
+                ).map(([preset, label]) => {
+                  const active = avatarViewPreset === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      data-view-preset={preset}
+                      onClick={() => setAvatarViewPreset(preset)}
+                      className={`rz-mono cursor-pointer rounded-full border px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] uppercase transition ${
+                        active
+                          ? 'border-[#00d4ff]/80 bg-[#00d4ff]/15 text-[#6ef0ff]'
+                          : 'border-white/10 bg-[#040b18]/65 text-slate-400 hover:border-cyan-400/40 hover:text-slate-200'
+                      }`}
+                    >
+                      {label}
                     </button>
                   );
                 })}

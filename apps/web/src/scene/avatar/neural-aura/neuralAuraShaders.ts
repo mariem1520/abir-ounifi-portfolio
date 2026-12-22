@@ -142,11 +142,13 @@ export const P4_SURFACE_EDGE_FRAG = /* glsl */ `
 
     float bottomFade = smoothstep(-1.86, -1.26, vY);
     float rearFade = 1.0 - smoothstep(0.42, 1.0, vDissolve) * (0.64 - uListen * 0.26);
-    float alpha = (0.09 + front * 0.23 + vSalience * 0.15 + profileEdge * 0.38 + vPulse * 0.24);
-    alpha *= (1.0 + uListen * 0.20 + uThink * 0.22 + uSpeak * (0.12 + uVisualEnergy * 0.24));
+    // Keep delicate anatomical eye & mouth zones clean and uncluttered so C8 features read instantaneously
+    float mouthCalm = 1.0 - smoothstep(0.32, 0.85, vMouth) * 0.56;
+    float alpha = (0.08 + front * 0.18 + vSalience * 0.11 + profileEdge * 0.34 + vPulse * 0.20) * mouthCalm;
+    alpha *= (1.0 + uListen * 0.18 + uThink * 0.20 + uSpeak * (0.10 + uVisualEnergy * 0.20));
     alpha *= bottomFade * rearFade * uOpacityScale;
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.86));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.78));
   }
 `;
 
@@ -346,7 +348,11 @@ export const P4_CLOUD_VERT = /* glsl */ `
 
     float arcAlpha = 1.0 - smoothstep(0.68, 1.0, phase) * aDissolve * (1.0 - uListen * 0.7);
     float reformIn = mix(1.0, smoothstep(0.0, 0.12, phase), aDissolve);
-    vDissolveFade = arcAlpha * reformIn;
+    // Keep immediate eye & open mouth apertures clear of distracting bright stray particles
+    float inEyeZone = step(0.56, p.z) * step(abs(p.x), 0.44) * step(-0.10, p.y) * step(p.y, 0.07);
+    float inMouthZone = step(0.56, p.z) * step(abs(p.x), 0.30) * step(-0.69, p.y) * step(p.y, -0.47);
+    float featureClear = 1.0 - clamp(inEyeZone + inMouthZone, 0.0, 1.0) * 0.88;
+    vDissolveFade = arcAlpha * reformIn * featureClear;
 
     float tw = 0.52 + 0.48 * sin(uTime * (1.5 + aSeed * 2.4) + aSeed * 24.0);
     float thinkWave = smoothstep(0.62, 1.0, sin(p.y * 4.8 - uTime * (2.2 + uThink * 4.6) + aSeed * 5.0));
@@ -587,6 +593,11 @@ export const P4_HOLLOW_VEIL_VERT = /* glsl */ `
       aMorphClose * uVisemeClose;
     p += speechMorph * uSpeak;
 
+    // Recess dark-glass occlusion veil cleanly inward along surface normal so 100% of
+    // front-facing neural wireframe renders razor-sharp with zero depth-buffer Z-fighting,
+    // while 100% of rear-skull wireframe stays smoothly occluded behind the head core!
+    p -= normalize(normal + vec3(0.0, 0.0, 0.0001)) * 0.018;
+
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     vNormal = normalize(normalMatrix * normal);
     vView = normalize(-mvPos.xyz);
@@ -598,6 +609,7 @@ export const P4_HOLLOW_VEIL_VERT = /* glsl */ `
 
 export const P4_HOLLOW_VEIL_FRAG = /* glsl */ `
   uniform float uThink;
+  uniform float uSpeak;
   uniform float uError;
   varying vec3 vNormal;
   varying vec3 vView;
@@ -605,17 +617,36 @@ export const P4_HOLLOW_VEIL_FRAG = /* glsl */ `
   varying float vZ;
 
   void main() {
-    float fresnel = pow(max(1.0 - abs(dot(vNormal, vView)), 0.0001), 3.4);
-    float front = smoothstep(-0.35, 0.72, vZ);
-    vec3 rimCyan = vec3(0.04, 0.68, 0.98);
-    vec3 rimCoral = vec3(0.92, 0.38, 0.44);
-    vec3 darkVoid = vec3(0.004, 0.010, 0.028);
+    vec3 n = normalize(vNormal);
+    vec3 v = normalize(vView);
+    float fresnel = pow(max(1.0 - abs(dot(n, v)), 0.0001), 3.0);
+    float front = smoothstep(-0.30, 0.58, vZ);
 
-    vec3 rim = mix(rimCyan, rimCoral, uError * 0.88);
-    vec3 col = mix(darkVoid, rim, fresnel * (0.78 + uThink * 0.22));
+    // Subtle studio directional subsurface shading sculpting forehead, cheekbones, nasal slopes & jaw
+    vec3 keyDir = normalize(vec3(0.32, 0.48, 0.82));
+    vec3 fillDir = normalize(vec3(-0.55, 0.10, 0.65));
+    float keyDiff = max(dot(n, keyDir), 0.0);
+    float fillDiff = max(dot(n, fillDir), 0.0);
 
-    float bottomFade = smoothstep(-1.86, -1.32, vY);
-    float alpha = (0.04 + fresnel * 0.16 * (0.45 + front * 0.55)) * bottomFade;
-    gl_FragColor = vec4(col, alpha);
+    vec3 darkVoid   = vec3(0.008, 0.016, 0.040);
+    vec3 deepSapph  = vec3(0.022, 0.088, 0.225);
+    vec3 softCyan   = vec3(0.045, 0.340, 0.640);
+    vec3 rimCyan    = vec3(0.055, 0.720, 0.980);
+    vec3 rimViolet  = vec3(0.380, 0.240, 0.880);
+    vec3 rimCoral   = vec3(0.880, 0.380, 0.460);
+
+    vec3 sculpted = mix(darkVoid, deepSapph, keyDiff * 0.62 + fillDiff * 0.24);
+    sculpted = mix(sculpted, softCyan, pow(max(keyDiff, 0.0001), 3.2) * 0.26 * front);
+
+    vec3 rimBase = mix(rimViolet, rimCyan, front * 0.82 + 0.18);
+    vec3 rim = mix(rimBase, rimCoral, uError * 0.85);
+    vec3 col = mix(sculpted, rim, fresnel * (0.46 + uThink * 0.16 + uSpeak * 0.08));
+
+    // Sleek dark-glass occlusion over front facial core stops rear-skull wireframe soup from obscuring eyes/nose/mouth,
+    // while keeping the translucent holographic silhouette refined and dissolving toward neck/shoulders!
+    float bottomFade = smoothstep(-1.82, -1.12, vY);
+    float coreOcclude = mix(0.14, 0.72, front);
+    float alpha = (coreOcclude + fresnel * 0.14) * bottomFade;
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.82));
   }
 `;

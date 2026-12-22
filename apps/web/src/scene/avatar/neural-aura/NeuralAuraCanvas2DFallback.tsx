@@ -1,7 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { useExperienceStore } from '../../../store/useExperienceStore';
-import { evaluateSpeechArticulationTargets } from './speechArticulation';
-import { useNeuralAuraData, useNeuralAuraSpeechMorphs } from './useNeuralAuraData';
+import { evaluateSpeechArticulationTargets, speechSyncChannel } from './speechArticulation';
+import {
+  buildLiveFacialWeights,
+  computePresenterPoseTargets,
+  evaluateSplineInto,
+  stepNaturalBlink,
+  type BlinkControllerState,
+} from './facialRigEval';
+import {
+  useNeuralAuraData,
+  useNeuralAuraFacialRig,
+  useNeuralAuraSpeechMorphs,
+  type FacialRigSpline,
+} from './useNeuralAuraData';
 
 function unpackSparseMorph(sparse: number[] | undefined, vertexCount: number): Float32Array {
   const out = new Float32Array(vertexCount * 3);
@@ -109,6 +121,7 @@ export function NeuralAuraCanvas2DFallback() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const data = useNeuralAuraData();
   const speechMorphs = useNeuralAuraSpeechMorphs();
+  const facialRig = useNeuralAuraFacialRig();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -359,19 +372,31 @@ export function NeuralAuraCanvas2DFallback() {
     let speakFocus = 0;
     let phraseEnergy = 0;
     let motionPhase = 0;
-    let curYaw = window.innerWidth >= 1024 ? 1.06 : 0.78;
+    let curYaw = window.innerWidth >= 1024 ? 0.52 : 0.24;
     let curPitch = 0;
     let curRoll = 0;
     let curRootX = 0;
     let curRootY = 0.24;
     let curScale = 0.95;
+    let smoothJaw = 0;
     let smoothOpen = 0;
     let smoothRound = 0;
     let smoothSpread = 0;
+    let smoothFric = 0;
     let smoothClose = 0;
+    let smoothTeeth = 0;
     let smoothEnergy = 0;
-    let blinkTimer = 2.8;
-    let blinkProg = 0;
+    let gazeX = 0;
+    let gazeY = 0;
+    let browLift = 0;
+    const blinkCtrl: BlinkControllerState = { timer: 2.8, phase: 0, pendingDouble: false };
+    const splineTmp = new Float32Array(24 * 3);
+    const upperInTmp = new Float32Array(20 * 3);
+    const lowerInTmp = new Float32Array(20 * 3);
+    const upperOutTmp = new Float32Array(20 * 3);
+    const lowerOutTmp = new Float32Array(20 * 3);
+    const lidUpperTmp = new Float32Array(20 * 3);
+    const lidLowerTmp = new Float32Array(20 * 3);
     let tabVisible = document.visibilityState !== 'hidden';
 
     // Pre-baked offscreen nebula canvas (regenerated only on resize/breakpoint change -> ~2x FPS!)
@@ -461,8 +486,6 @@ export function NeuralAuraCanvas2DFallback() {
 
     const cyanChords = data?.cyanChords ?? [];
     const amberChords = data?.amberChords ?? [];
-    const eyeLeft = data?.meta.eyeLeft ?? [-0.21, 0.09, 0.62];
-    const eyeRight = data?.meta.eyeRight ?? [0.21, 0.09, 0.62];
 
     const render = (now: number) => {
       rafId = requestAnimationFrame(render);
@@ -472,7 +495,8 @@ export function NeuralAuraCanvas2DFallback() {
       lastTime = now;
       elapsed += dt;
 
-      const { assistantState, pointer, reducedMotion, qualityTier } = useExperienceStore.getState();
+      const { assistantState, avatarViewPreset, pointer, reducedMotion, qualityTier } =
+        useExperienceStore.getState();
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
       const isDesktop = w >= 1024;
@@ -487,26 +511,35 @@ export function NeuralAuraCanvas2DFallback() {
       errorBlend = damp(errorBlend, assistantState === 'error' ? 1 : 0, 4.5);
 
       if (assistantState === 'speaking') {
-        speakHold = 0.42;
+        speakHold = 0.55;
       } else if (speakHold > 0) {
         speakHold = Math.max(0, speakHold - dt);
       }
       const speakingEngaged = assistantState === 'speaking' || speakHold > 0;
-      speakFocus = damp(speakFocus, speakingEngaged ? 1 : 0, speakingEngaged ? 2.6 : 1.65);
+      speakFocus = damp(speakFocus, speakingEngaged ? 1 : 0, speakingEngaged ? 2.5 : 1.5);
 
-      const targetVis = evaluateSpeechArticulationTargets(speakBlend, listenBlend, elapsed);
-      const smoothVis = (cur: number, dst: number) => damp(cur, dst, dst > cur ? 17.0 : 11.5);
+      const targetVis = evaluateSpeechArticulationTargets(
+        errorBlend > 0.25 ? 0 : speakBlend,
+        listenBlend,
+        elapsed,
+      );
+      const smoothVis = (cur: number, dst: number, fast = 16.0, rel = 10.5) =>
+        damp(cur, dst, dst > cur ? fast : rel);
       const mScale = reducedMotion ? 0.35 : 1.0;
-      smoothOpen = smoothVis(smoothOpen, targetVis.open * mScale);
-      smoothRound = smoothVis(smoothRound, targetVis.round * mScale);
-      smoothSpread = smoothVis(smoothSpread, targetVis.spread * mScale);
-      smoothClose = smoothVis(smoothClose, targetVis.closed * mScale);
-      smoothEnergy = smoothVis(smoothEnergy, targetVis.energy);
+      smoothJaw = smoothVis(smoothJaw, targetVis.jaw * mScale, 14.5, 9.5);
+      smoothOpen = smoothVis(smoothOpen, targetVis.open * mScale, 16.5, 11.0);
+      smoothRound = smoothVis(smoothRound, targetVis.round * mScale, 15.5, 10.5);
+      smoothSpread = smoothVis(smoothSpread, targetVis.spread * mScale, 16.5, 11.0);
+      smoothFric = smoothVis(smoothFric, targetVis.fricative * mScale, 18.0, 12.0);
+      smoothClose = smoothVis(smoothClose, targetVis.closed * mScale, 18.0, 11.5);
+      smoothTeeth = smoothVis(smoothTeeth, targetVis.teethHint * mScale, 14.0, 10.0);
+      smoothEnergy = smoothVis(smoothEnergy, targetVis.energy, 15.0, 10.0);
 
-      const instDrive = speakBlend * Math.min(1, smoothEnergy * 0.95 + (smoothOpen + smoothRound + smoothSpread) * 0.38);
-      phraseEnergy = damp(phraseEnergy, instDrive, instDrive > phraseEnergy ? 7.5 : 3.2);
+      const instDrive =
+        speakBlend * Math.min(1, smoothEnergy * 0.92 + (smoothJaw + smoothOpen + smoothRound + smoothSpread) * 0.28);
+      phraseEnergy = damp(phraseEnergy, instDrive, instDrive > phraseEnergy ? 7.0 : 3.0);
       if (!reducedMotion) {
-        motionPhase += dt * (1.0 + speakBlend * (0.75 + phraseEnergy * 1.45) + thinkBlend * 0.55);
+        motionPhase += dt * (1.0 + speakBlend * (0.65 + phraseEnergy * 1.25) + thinkBlend * 0.45);
       }
 
       // Exact Three.js PerspectiveCamera(38, w/h) viewport dimensions at z=0
@@ -522,9 +555,9 @@ export function NeuralAuraCanvas2DFallback() {
 
       const floatY = reducedMotion
         ? 0
-        : Math.sin(elapsed * 1.04) * 0.034 +
-          speakFocus * (0.02 + Math.sin(motionPhase * 1.35) * 0.014 * phraseEnergy);
-      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.012 + phraseEnergy * 0.014);
+        : Math.sin(elapsed * 0.98) * 0.024 +
+          speakFocus * (0.015 + Math.sin(motionPhase * 1.2) * 0.01 * phraseEnergy);
+      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.008 + phraseEnergy * 0.01);
 
       if (elapsed < 0.08) {
         curRootX = targetX;
@@ -536,57 +569,72 @@ export function NeuralAuraCanvas2DFallback() {
         curScale = damp(curScale, baseScale * speakScaleLift, 4.5);
       }
 
-      // Exact same sculptural 3/4 resting poise -> smooth front-facing camera turn on SPEAKING
-      const restYaw = isDesktop ? 1.06 : 0.78;
-      const frontYaw = Math.atan2(-targetX, CAM_Z);
-      const listenYaw = restYaw + (frontYaw - restYaw) * 0.34;
-      const thinkYaw = restYaw + 0.07;
+      // Shared professional presenter orientation, gaze & natural blink (identical to WebGL 2!)
+      const pose = computePresenterPoseTargets({
+        assistantState,
+        avatarViewPreset,
+        isDesktop,
+        targetX,
+        camZ: CAM_Z,
+        pointerX: pointer.x,
+        pointerY: pointer.y,
+        reducedMotion,
+        elapsed,
+        motionPhase,
+        listen: listenBlend,
+        think: thinkBlend,
+        speak: speakBlend,
+        error: errorBlend,
+        speakFocus,
+        phraseEnergy,
+      });
 
-      let baseYaw = restYaw;
-      baseYaw = baseYaw + (listenYaw - baseYaw) * listenBlend;
-      baseYaw = baseYaw + (thinkYaw - baseYaw) * (thinkBlend * (1 - speakFocus));
-      baseYaw = baseYaw + (frontYaw - baseYaw) * speakFocus;
+      const blinkVal = stepNaturalBlink(blinkCtrl, dt, elapsed, reducedMotion);
+      gazeX = damp(gazeX, pose.gazeX, 6.5);
+      gazeY = damp(gazeY, pose.gazeY, 6.5);
+      browLift = damp(browLift, pose.browLift, 4.8);
 
-      const idleY = reducedMotion ? 0 : Math.sin(elapsed * 0.42) * 0.048 * (1 - speakFocus * 0.65);
-      const idleX = reducedMotion ? 0 : Math.cos(elapsed * 0.34) * 0.016 * (1 - speakFocus * 0.5);
-      const speakAmp = reducedMotion ? 0 : speakBlend * (0.28 + phraseEnergy * 0.72);
-      const speakYawMicro =
-        speakAmp * (Math.sin(motionPhase * 1.15) * 0.032 + Math.sin(motionPhase * 2.15 + 1.1) * 0.014);
-      const speakPitchMicro =
-        speakAmp * (Math.sin(motionPhase * 1.75) * 0.026 + (phraseEnergy - 0.32) * 0.042);
-      const speakRollMicro =
-        speakAmp * (Math.cos(motionPhase * 0.92 + 0.4) * 0.024 + Math.sin(motionPhase * 1.65) * 0.01);
+      curYaw = damp(curYaw, pose.targetYaw, speakingEngaged ? 2.6 : 2.0);
+      curPitch = damp(curPitch, pose.targetPitch, speakingEngaged ? 3.2 : 2.6);
+      curRoll = damp(curRoll, pose.targetRoll, 2.6);
 
-      const pYawW = 0.26 + (0.1 - 0.26) * speakFocus;
-      const pPitchW = 0.14 + (0.07 - 0.14) * speakFocus;
-      const frontPitch = (isDesktop ? 0.035 : 0.02) * speakFocus;
-
-      const targetYaw = baseYaw + (reducedMotion ? 0 : pointer.x * pYawW + idleY) + speakYawMicro;
-      const targetPitch =
-        frontPitch +
-        (reducedMotion ? 0 : -pointer.y * pPitchW + idleX) +
-        listenBlend * 0.045 -
-        thinkBlend * 0.025 +
-        speakPitchMicro;
-      const targetRoll =
-        (reducedMotion ? 0 : thinkBlend * (0.042 + Math.sin(elapsed * 0.85) * 0.014) - listenBlend * 0.018) +
-        speakRollMicro;
-
-      curYaw = damp(curYaw, targetYaw, speakingEngaged ? 2.8 : 2.1);
-      curPitch = damp(curPitch, targetPitch, speakingEngaged ? 3.4 : 2.8);
-      curRoll = damp(curRoll, targetRoll, 2.8);
+      const liveRigWeights = buildLiveFacialWeights(
+        {
+          jaw: smoothJaw,
+          open: smoothOpen,
+          round: smoothRound,
+          spread: smoothSpread,
+          fricative: smoothFric,
+          closed: smoothClose,
+          teethHint: smoothTeeth,
+          energy: smoothEnergy,
+          highBand: targetVis.highBand,
+        },
+        speakBlend,
+        errorBlend,
+        blinkVal,
+        browLift,
+      );
 
       // Expose identical motion telemetry for automated QA
       (window as unknown as Record<string, unknown>).__p4Motion = {
         state: assistantState,
+        viewPreset: avatarViewPreset,
         yaw: Number(curYaw.toFixed(3)),
+        yawDeg: Number(((curYaw * 180) / Math.PI).toFixed(1)),
         pitch: Number(curPitch.toFixed(3)),
         roll: Number(curRoll.toFixed(3)),
-        restYaw: Number(restYaw.toFixed(3)),
-        frontYaw: Number(frontYaw.toFixed(3)),
+        restYaw: Number(pose.restYaw.toFixed(3)),
+        frontYaw: Number(pose.frontYaw.toFixed(3)),
         speakFocus: Number(speakFocus.toFixed(3)),
         phraseEnergy: Number(phraseEnergy.toFixed(3)),
+        jawOpen: Number(smoothJaw.toFixed(3)),
+        viseme: assistantState === 'speaking' ? speechSyncChannel.activeViseme : 'REST',
+        mouthSyncMode: useExperienceStore.getState().ttsSyncMode,
         visemeOpen: Number(smoothOpen.toFixed(3)),
+        visemeRound: Number(smoothRound.toFixed(3)),
+        visemeSpread: Number(smoothSpread.toFixed(3)),
+        blink: Number(blinkVal.toFixed(3)),
         renderer: 'canvas2d-fallback',
       };
 
@@ -1103,7 +1151,7 @@ export function NeuralAuraCanvas2DFallback() {
       // =========================================================================
       // LAYER 5: Dissolving & Reforming Cosmic Cloud + Glowing Star-Cross Hubs
       // =========================================================================
-      const cloudRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.72 : 0.45;
+      const cloudRatio = qualityTier === 'high' ? 0.78 : qualityTier === 'medium' ? 0.56 : 0.36;
       const cloudLimit = Math.floor(cloudCount * cloudRatio);
       const cycleSpeed = 0.22 + thinkBlend * 0.24 + speakBlend * (0.12 + smoothEnergy * 0.22);
 
@@ -1129,20 +1177,21 @@ export function NeuralAuraCanvas2DFallback() {
         }
 
         if (hasMorphs && mW > 0.02) {
+          const sOpen = Math.min(1, smoothJaw * 0.68 + smoothOpen * 0.42);
           px +=
-            (cloudOpen[idx3] * smoothOpen +
+            (cloudOpen[idx3] * sOpen +
               cloudRound[idx3] * smoothRound +
               cloudSpread[idx3] * smoothSpread +
               cloudClose[idx3] * smoothClose) *
             speakBlend;
           py +=
-            (cloudOpen[idx3 + 1] * smoothOpen +
+            (cloudOpen[idx3 + 1] * sOpen +
               cloudRound[idx3 + 1] * smoothRound +
               cloudSpread[idx3 + 1] * smoothSpread +
               cloudClose[idx3 + 1] * smoothClose) *
             speakBlend;
           pz +=
-            (cloudOpen[idx3 + 2] * smoothOpen +
+            (cloudOpen[idx3 + 2] * sOpen +
               cloudRound[idx3 + 2] * smoothRound +
               cloudSpread[idx3 + 2] * smoothSpread +
               cloudClose[idx3 + 2] * smoothClose) *
@@ -1150,18 +1199,22 @@ export function NeuralAuraCanvas2DFallback() {
         }
 
         if (py < -1.8) continue;
+        // Keep central eye/mouth zone clear so C8 anatomical landmarks read sharply
+        if (pz > 0.55 && Math.abs(px) < 0.44 && ((py > -0.10 && py < 0.08) || (py > -0.66 && py < -0.46))) {
+          continue;
+        }
         const [sx, sy, rz] = projectHead(px, py, pz);
         if (rz < -0.78 && diss < 0.35) continue;
 
         const arcAlpha = 1 - smoothstep(0.68, 1.0, phase) * diss * (1 - listenBlend * 0.7);
         const reformIn = 1 + (smoothstep(0, 0.12, phase) - 1) * diss;
         const tw = 0.52 + 0.48 * Math.sin(t * (1.5 + seed * 2.4) + seed * 24);
-        const speakSpark = mW * speakBlend * smoothEnergy * 0.85;
-        const alpha = clamp01((0.32 + (tw * 0.55 + speakSpark) * 0.44) * arcAlpha * reformIn * smoothstep(-1.82, -1.25, py));
+        const speakSpark = mW * speakBlend * smoothEnergy * 0.72;
+        const alpha = clamp01((0.28 + (tw * 0.50 + speakSpark) * 0.40) * arcAlpha * reformIn * smoothstep(-1.82, -1.25, py));
         if (alpha < 0.05) continue;
 
         const isHub = role > 0.86;
-        const sizePx = (isHub ? 10.5 : 4.2 + ctxW * 1.9) * (0.85 + tw * 0.28);
+        const sizePx = (isHub ? 9.5 : 3.8 + ctxW * 1.8) * (0.85 + tw * 0.26);
 
         let stamp = stamps.cyan;
         if (errorBlend > 0.5) {
@@ -1181,27 +1234,315 @@ export function NeuralAuraCanvas2DFallback() {
       }
 
       // =========================================================================
-      // LAYER 6: Delicate Ocular Starlight Whisper with Natural Periodic Blink
+      // LAYER 6 (C8): Coherent Anatomical Digital Face — Dark Core Occlusion,
+      //               Stylized Neural Eyes w/ Real Eyelid Blinking, Sculpted Nose,
+      //               Expressive Lips, Dark Mouth Cavity, Teeth Whisper & Jawline
+      //               (Uses identical `abir-p4-facial-rig-c8-cc0.json` as WebGL 2!)
       // =========================================================================
-      blinkTimer -= dt;
-      if (blinkTimer <= 0) {
-        blinkProg = 1.0;
-        blinkTimer = 3.1 + (Math.sin(elapsed * 10.9) * 0.5 + 0.5) * 3.5;
-      }
-      if (blinkProg > 0) {
-        blinkProg = Math.max(0, blinkProg - dt * 6.5);
-      }
-      const blinkScale = reducedMotion ? 1.0 : Math.max(0.08, 1 - Math.sin(blinkProg * Math.PI) * 0.92);
-      const eyeOp = clamp01(0.62 + listenBlend * 0.22 + thinkBlend * 0.20 + speakBlend * smoothEnergy * 0.14);
-      const eyeStamp = errorBlend > 0.5 ? stamps.coral : thinkBlend > 0.5 ? stamps.hubAmber : stamps.hubCyan;
+      if (facialRig) {
+        const sp = facialRig.splines;
+        ctx.globalCompositeOperation = 'source-over';
 
-      for (const eye of [eyeLeft, eyeRight]) {
-        const [ex, ey, ez] = projectHead(eye[0], eye[1], eye[2] + 0.01);
-        if (ez < -0.1) continue;
-        const ew = Math.max(7, auraPxScale * 0.048);
-        const eh = ew * blinkScale;
-        ctx.globalAlpha = eyeOp * 0.85;
-        ctx.drawImage(eyeStamp, ex - ew * 0.5, ey - eh * 0.5, ew, eh);
+        // 6A. Soft dark-glass facial core veil tucked cleanly inside the head silhouette at all yaw angles
+        const [fCx, fCy] = projectHead(0, -0.22, 0.22);
+        const yawShrink = Math.min(0.14, Math.abs(curYaw) * 0.14);
+        const faceRx = auraPxScale * (0.45 - yawShrink);
+        const faceRy = auraPxScale * 0.64;
+        const coreGrad = ctx.createRadialGradient(fCx, fCy, faceRx * 0.12, fCx, fCy, faceRy);
+        coreGrad.addColorStop(0.0, 'rgba(6, 18, 42, 0.62)');
+        coreGrad.addColorStop(0.60, 'rgba(5, 14, 34, 0.28)');
+        coreGrad.addColorStop(1.0, 'rgba(3, 5, 12, 0.0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.ellipse(fCx, fCy, faceRx, faceRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const strokeSpline = (
+          spline: FacialRigSpline,
+          color: string,
+          lineWidth: number,
+          alpha = 1.0,
+          glowPass = false,
+        ) => {
+          const n = evaluateSplineInto(spline, liveRigWeights, splineTmp);
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const [sx, sy] = projectHead(splineTmp[i * 3], splineTmp[i * 3 + 1], splineTmp[i * 3 + 2]);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          if (glowPass) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = alpha * 0.28;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth * 2.5;
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        };
+
+        // 6B. Stylized Holographic Neural Eyes clipped precisely to live blinking eyelids!
+        const drawHoloEye = (
+          eyeSpec: { center: [number, number, number]; irisZ: number; irisRadius: number; pupilRadius: number },
+          upperLid: FacialRigSpline,
+          lowerLid: FacialRigSpline,
+        ) => {
+          const nU = evaluateSplineInto(upperLid, liveRigWeights, lidUpperTmp);
+          const nL = evaluateSplineInto(lowerLid, liveRigWeights, lidLowerTmp);
+          const [ecX, ecY, ecZ, ecPersp] = projectHead(
+            eyeSpec.center[0] + gazeX,
+            eyeSpec.center[1] + gazeY + 0.005,
+            eyeSpec.irisZ + 0.004,
+          );
+          if (ecZ < -0.15) return;
+
+          ctx.save();
+          ctx.beginPath();
+          let minEy = Infinity;
+          let maxEy = -Infinity;
+          for (let i = 0; i < nU; i++) {
+            // Subtle calm relaxed upper-lid drape gently kissing top ~20% of iris (matches WebGL 2 shader!)
+            const frac = nU > 1 ? i / (nU - 1) : 0.5;
+            const drape = Math.sin(frac * Math.PI) * 0.011 * (1 - liveRigWeights.blink);
+            const [sx, sy] = projectHead(
+              lidUpperTmp[i * 3],
+              lidUpperTmp[i * 3 + 1] - drape,
+              lidUpperTmp[i * 3 + 2],
+            );
+            if (sy < minEy) minEy = sy;
+            if (sy > maxEy) maxEy = sy;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          for (let i = nL - 1; i >= 0; i--) {
+            const [sx, sy] = projectHead(lidLowerTmp[i * 3], lidLowerTmp[i * 3 + 1], lidLowerTmp[i * 3 + 2]);
+            if (sy > maxEy) maxEy = sy;
+            ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+
+          // Soft deep midnight-indigo recessed orbital sclera + clip iris strictly inside articulating eyelid!
+          ctx.globalAlpha = 0.78;
+          ctx.fillStyle = '#051026';
+          ctx.fill();
+          ctx.clip();
+
+          const irisPx = Math.max(4.5, eyeSpec.irisRadius * curScale * ecPersp * 1.18);
+          const pupilPx = Math.max(2, eyeSpec.pupilRadius * curScale * ecPersp * 1.02);
+
+          // Refined translucent sapphire-to-cyan iris body
+          const irisGrad = ctx.createRadialGradient(ecX, ecY, pupilPx * 0.85, ecX, ecY, irisPx);
+          if (errorBlend > 0.4) {
+            irisGrad.addColorStop(0, 'rgba(244, 114, 146, 0.70)');
+            irisGrad.addColorStop(0.75, 'rgba(170, 58, 82, 0.52)');
+            irisGrad.addColorStop(1, 'rgba(72, 22, 38, 0.16)');
+          } else if (thinkBlend > 0.4) {
+            irisGrad.addColorStop(0, 'rgba(165, 224, 255, 0.78)');
+            irisGrad.addColorStop(0.65, 'rgba(116, 92, 240, 0.58)');
+            irisGrad.addColorStop(1, 'rgba(14, 150, 225, 0.22)');
+          } else {
+            irisGrad.addColorStop(0, 'rgba(150, 238, 255, 0.78)');
+            irisGrad.addColorStop(0.55, 'rgba(18, 195, 248, 0.56)');
+            irisGrad.addColorStop(0.9, 'rgba(12, 112, 224, 0.72)');
+            irisGrad.addColorStop(1, 'rgba(5, 42, 110, 0.22)');
+          }
+          ctx.globalAlpha = 0.94;
+          ctx.fillStyle = irisGrad;
+          ctx.beginPath();
+          ctx.arc(ecX, ecY, irisPx, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 16 delicate radial neural iris filaments
+          ctx.strokeStyle = errorBlend > 0.4 ? 'rgba(253, 164, 175, 0.38)' : 'rgba(148, 238, 255, 0.36)';
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2;
+            ctx.moveTo(ecX + Math.cos(a) * pupilPx * 1.15, ecY + Math.sin(a) * pupilPx * 1.15);
+            ctx.lineTo(ecX + Math.cos(a) * irisPx * 0.94, ecY + Math.sin(a) * irisPx * 0.94);
+          }
+          ctx.stroke();
+
+          // Soft limbal iris contour ring
+          ctx.strokeStyle = errorBlend > 0.4 ? 'rgba(253, 164, 175, 0.65)' : 'rgba(98, 224, 255, 0.62)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.arc(ecX, ecY, irisPx * 0.95, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Crisp deep-obsidian central pupil
+          ctx.fillStyle = '#02050d';
+          ctx.beginPath();
+          ctx.arc(ecX, ecY, pupilPx, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dual pinpoint corneal catchlights (upper-left primary + subtle lower-right reflection)
+          ctx.fillStyle = 'rgba(218, 250, 255, 0.84)';
+          ctx.beginPath();
+          ctx.arc(ecX - irisPx * 0.27, ecY - irisPx * 0.26, Math.max(1.1, irisPx * 0.13), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(180, 240, 255, 0.36)';
+          ctx.beginPath();
+          ctx.arc(ecX + irisPx * 0.24, ecY + irisPx * 0.22, Math.max(0.7, irisPx * 0.07), 0, Math.PI * 2);
+          ctx.fill();
+
+          // Soft upper-eyelid shadow casting realistic orbital depth
+          if (maxEy > minEy) {
+            const lidSh = ctx.createLinearGradient(ecX, minEy, ecX, minEy + (maxEy - minEy) * 0.45);
+            lidSh.addColorStop(0, 'rgba(2, 6, 16, 0.62)');
+            lidSh.addColorStop(1, 'rgba(2, 6, 16, 0.0)');
+            ctx.fillStyle = lidSh;
+            ctx.fillRect(ecX - irisPx * 2.2, minEy - 2, irisPx * 4.4, (maxEy - minEy) * 0.55);
+          }
+
+          ctx.restore();
+        };
+
+        drawHoloEye(facialRig.meta.eyes.left, sp.leftUpperLid, sp.leftLowerLid);
+        drawHoloEye(facialRig.meta.eyes.right, sp.rightUpperLid, sp.rightLowerLid);
+
+        // Eyelids, Creases & Brows (harmonized luminous cyan-sapphire — zero chalk outline look!)
+        const eyeRimCol = errorBlend > 0.4 ? '#fda4af' : '#6be9ff';
+        const eyeSubCol = errorBlend > 0.4 ? '#d66e82' : '#2cb8f2';
+        strokeSpline(sp.leftUpperLid, eyeRimCol, 1.25, 0.78, true);
+        strokeSpline(sp.leftLowerLid, eyeSubCol, 0.85, 0.44, false);
+        strokeSpline(sp.leftCrease, '#1b8fd6', 0.65, 0.22, false);
+        strokeSpline(sp.leftBrow, '#4cc6ff', 1.05, 0.48, false);
+        strokeSpline(sp.rightUpperLid, eyeRimCol, 1.25, 0.78, true);
+        strokeSpline(sp.rightLowerLid, eyeSubCol, 0.85, 0.44, false);
+        strokeSpline(sp.rightCrease, '#1b8fd6', 0.65, 0.22, false);
+        strokeSpline(sp.rightBrow, '#4cc6ff', 1.05, 0.48, false);
+
+        // 6C. Sculpted Anatomical Nose (Soft Luminous Bridge, Sidewalls, Tip Arc, Nostrils, Philtrum)
+        strokeSpline(sp.noseBridge, '#64e2ff', 0.95, 0.46, false);
+        strokeSpline(sp.leftNoseWall, '#28adef', 0.75, 0.36, false);
+        strokeSpline(sp.rightNoseWall, '#28adef', 0.75, 0.36, false);
+        strokeSpline(sp.noseTipArc, '#6eeaff', 1.05, 0.62, true);
+        strokeSpline(sp.leftNostril, '#1a85c4', 0.85, 0.46, false);
+        strokeSpline(sp.rightNostril, '#1a85c4', 0.85, 0.46, false);
+        strokeSpline(sp.leftPhiltrum, '#2498dd', 0.65, 0.22, false);
+        strokeSpline(sp.rightPhiltrum, '#2498dd', 0.65, 0.22, false);
+
+        // 6D. Expressive Mouth: Dark Recessed Cavity + Curved Soft Upper Dental Whisper + Sculpted Lips
+        const nUIn = evaluateSplineInto(sp.upperLipInner, liveRigWeights, upperInTmp);
+        const nLIn = evaluateSplineInto(sp.lowerLipInner, liveRigWeights, lowerInTmp);
+        const nUOut = evaluateSplineInto(sp.upperLipOuter, liveRigWeights, upperOutTmp);
+        const nLOut = evaluateSplineInto(sp.lowerLipOuter, liveRigWeights, lowerOutTmp);
+
+        const archLift = (liveRigWeights.jaw * 0.7 + liveRigWeights.aa * 0.4 + liveRigWeights.ee * 0.35) * 0.011;
+        if (archLift > 0.0005) {
+          for (let i = 0; i < nUIn; i++) {
+            const frac = nUIn > 1 ? i / (nUIn - 1) : 0.5;
+            upperInTmp[i * 3 + 1] += Math.sin(frac * Math.PI) * archLift;
+          }
+        }
+
+        const midI = Math.floor(nUIn / 2) * 3;
+        const liveGap = Math.max(0, upperInTmp[midI + 1] - lowerInTmp[midI + 1]);
+
+        if (liveGap > 0.011) {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = 0; i < nUIn; i++) {
+            const [sx, sy] = projectHead(upperInTmp[i * 3], upperInTmp[i * 3 + 1], upperInTmp[i * 3 + 2] - 0.01);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          for (let i = nLIn - 1; i >= 0; i--) {
+            const [sx, sy] = projectHead(lowerInTmp[i * 3], lowerInTmp[i * 3 + 1], lowerInTmp[i * 3 + 2] - 0.01);
+            ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+
+          ctx.globalAlpha = Math.min(0.96, liveGap * 15);
+          ctx.fillStyle = '#02050d';
+          ctx.fill();
+
+          // Clipped softly curved frosted upper dental arc whisper inside live open mouth
+          const teethOp =
+            errorBlend > 0.25 || liveGap <= 0.024
+              ? 0
+              : Math.min(0.22, (liveGap - 0.024) * 4.4 * Math.max(0.35, smoothTeeth));
+          if (teethOp > 0.015) {
+            ctx.clip();
+            const tArch = facialRig.meta.upperTeethArch;
+            const [tcX, tcY] = projectHead(0, tArch.y - 0.024, tArch.z + 0.048);
+            const [txR] = projectHead(tArch.halfWidth, tArch.y - 0.024, tArch.z + 0.048);
+            const rx = Math.max(6, Math.abs(txR - tcX));
+            const ry = Math.max(2.5, rx * 0.26);
+            const tg = ctx.createRadialGradient(tcX, tcY, rx * 0.1, tcX, tcY, rx);
+            tg.addColorStop(0, `rgba(196, 244, 255, ${teethOp})`);
+            tg.addColorStop(0.75, `rgba(115, 218, 250, ${teethOp * 0.65})`);
+            tg.addColorStop(1, 'rgba(115, 218, 250, 0)');
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = tg;
+            ctx.beginPath();
+            ctx.ellipse(tcX, tcY, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Sculpted translucent upper (sapphire-violet) & lower (luminous cyan-blue) lip volume bands
+        const fillLipBand = (
+          bufA: Float32Array,
+          nA: number,
+          bufB: Float32Array,
+          nB: number,
+          fillCol: string,
+          alpha: number,
+        ) => {
+          ctx.beginPath();
+          for (let i = 0; i < nA; i++) {
+            const [sx, sy] = projectHead(bufA[i * 3], bufA[i * 3 + 1], bufA[i * 3 + 2]);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          for (let i = nB - 1; i >= 0; i--) {
+            const [sx, sy] = projectHead(bufB[i * 3], bufB[i * 3 + 1], bufB[i * 3 + 2]);
+            ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+        };
+        fillLipBand(
+          upperOutTmp,
+          nUOut,
+          upperInTmp,
+          nUIn,
+          errorBlend > 0.4 ? '#4c1d32' : '#192c68',
+          0.32,
+        );
+        fillLipBand(
+          lowerInTmp,
+          nLIn,
+          lowerOutTmp,
+          nLOut,
+          errorBlend > 0.4 ? '#61253d' : speakBlend > 0.2 ? '#226ca8' : '#1a5a94',
+          0.30,
+        );
+
+        // Silky cyan-ice lip contours harmonized with wireframe
+        const lipOuterCol = errorBlend > 0.4 ? '#fda4af' : speakBlend > 0.2 ? '#92f0ff' : '#78ebff';
+        const lipInnerCol = errorBlend > 0.4 ? '#d66e82' : '#38c4f2';
+        strokeSpline(sp.upperLipOuter, lipOuterCol, 1.15, 0.74, true);
+        strokeSpline(sp.upperLipInner, lipInnerCol, 0.85, 0.52, false);
+        strokeSpline(sp.lowerLipInner, lipInnerCol, 0.85, 0.52, false);
+        strokeSpline(sp.lowerLipOuter, lipOuterCol, 1.1, 0.70, true);
+
+        // 6E. Subtle Cheekbones, Coherent Jawline & Chin Contour (deforms with jawOpen!)
+        strokeSpline(sp.leftCheek, '#208dd6', 0.70, 0.22, false);
+        strokeSpline(sp.rightCheek, '#208dd6', 0.70, 0.22, false);
+        strokeSpline(sp.jawline, '#2db2ec', 0.95, 0.38, false);
+        strokeSpline(sp.chinArc, '#4ccdff', 0.85, 0.38, false);
       }
 
       ctx.globalAlpha = 1;
@@ -1215,7 +1556,7 @@ export function NeuralAuraCanvas2DFallback() {
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [data, speechMorphs]);
+  }, [data, speechMorphs, facialRig]);
 
   return (
     <canvas

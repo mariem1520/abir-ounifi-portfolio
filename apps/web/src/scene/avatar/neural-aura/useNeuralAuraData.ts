@@ -49,14 +49,84 @@ export interface NeuralAuraSpeechMorphData {
   lipEdges: number[];
 }
 
+export interface FacialRigSpline {
+  points: [number, number, number][];
+  jaw?: [number, number, number][];
+  aa?: [number, number, number][];
+  oo?: [number, number, number][];
+  ee?: [number, number, number][];
+  fv?: [number, number, number][];
+  mbp?: [number, number, number][];
+  blink?: [number, number, number][];
+  brow?: [number, number, number][];
+}
+
+export interface EyeLandmarkSpec {
+  center: [number, number, number];
+  irisZ: number;
+  irisRadius: number;
+  pupilRadius: number;
+}
+
+export interface NeuralAuraFacialRigData {
+  meta: {
+    source: string;
+    version: string;
+    eyes: {
+      left: EyeLandmarkSpec;
+      right: EyeLandmarkSpec;
+    };
+    upperTeethArch: {
+      y: number;
+      z: number;
+      halfWidth: number;
+      height: number;
+    };
+  };
+  splines: {
+    leftUpperLid: FacialRigSpline;
+    leftLowerLid: FacialRigSpline;
+    leftCrease: FacialRigSpline;
+    leftBrow: FacialRigSpline;
+    rightUpperLid: FacialRigSpline;
+    rightLowerLid: FacialRigSpline;
+    rightCrease: FacialRigSpline;
+    rightBrow: FacialRigSpline;
+    noseBridge: FacialRigSpline;
+    leftNoseWall: FacialRigSpline;
+    rightNoseWall: FacialRigSpline;
+    noseTipArc: FacialRigSpline;
+    leftNostril: FacialRigSpline;
+    rightNostril: FacialRigSpline;
+    leftPhiltrum: FacialRigSpline;
+    rightPhiltrum: FacialRigSpline;
+    upperLipOuter: FacialRigSpline;
+    upperLipInner: FacialRigSpline;
+    lowerLipInner: FacialRigSpline;
+    lowerLipOuter: FacialRigSpline;
+    leftCheek: FacialRigSpline;
+    rightCheek: FacialRigSpline;
+    jawline: FacialRigSpline;
+    chinArc: FacialRigSpline;
+  };
+  surfaceSparse: {
+    blink: number[];
+    brow: number[];
+  };
+}
+
 const P4_DATA_URL = '/models/abir-p4-neural-aura-cc0.json';
 const P4_MORPH_URL = '/models/abir-p4-speech-morphs-cc0.json';
+const P4_RIG_URL = '/models/abir-p4-facial-rig-c8-cc0.json';
 
 let cachedP4Data: NeuralAuraGeometryData | null = null;
 let inflightP4: Promise<NeuralAuraGeometryData> | null = null;
 
 let cachedMorphData: NeuralAuraSpeechMorphData | null = null;
 let inflightMorph: Promise<NeuralAuraSpeechMorphData> | null = null;
+
+let cachedRigData: NeuralAuraFacialRigData | null = null;
+let inflightRig: Promise<NeuralAuraFacialRigData> | null = null;
 
 async function fetchJsonWithRetry<T>(url: string, label: string, attempts = 3): Promise<T> {
   let lastErr: unknown = null;
@@ -105,6 +175,22 @@ export function preloadNeuralAuraSpeechMorphs(): Promise<NeuralAuraSpeechMorphDa
       });
   }
   return inflightMorph;
+}
+
+export function preloadNeuralAuraFacialRig(): Promise<NeuralAuraFacialRigData> {
+  if (cachedRigData) return Promise.resolve(cachedRigData);
+  if (!inflightRig) {
+    inflightRig = fetchJsonWithRetry<NeuralAuraFacialRigData>(P4_RIG_URL, 'P4 C8 anatomical facial rig')
+      .then((json) => {
+        cachedRigData = json;
+        return json;
+      })
+      .catch((err) => {
+        inflightRig = null;
+        throw err;
+      });
+  }
+  return inflightRig;
 }
 
 /**
@@ -161,4 +247,32 @@ export function useNeuralAuraSpeechMorphs(): NeuralAuraSpeechMorphData | null {
   }, []);
 
   return morphs;
+}
+
+/**
+ * Isolated loader for P4's Milestone C8 coherent anatomical facial landmark rig
+ * (`abir-p4-facial-rig-c8-cc0.json`), shared identically by WebGL 2 and HD Canvas 2D.
+ */
+export function useNeuralAuraFacialRig(): NeuralAuraFacialRigData | null {
+  const [rig, setRig] = useState<NeuralAuraFacialRigData | null>(cachedRigData);
+
+  useEffect(() => {
+    if (cachedRigData) {
+      setRig(cachedRigData);
+      return;
+    }
+    let mounted = true;
+    preloadNeuralAuraFacialRig()
+      .then((loaded) => {
+        if (mounted) setRig(loaded);
+      })
+      .catch((err) => {
+        console.warn('[NeuralAuraFacialRig]', err);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  return rig;
 }

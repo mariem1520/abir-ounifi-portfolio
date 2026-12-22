@@ -4,11 +4,22 @@ import * as THREE from 'three';
 import { useExperienceStore } from '../../../store/useExperienceStore';
 import {
   useNeuralAuraData,
+  useNeuralAuraFacialRig,
   useNeuralAuraSpeechMorphs,
   type NeuralAuraGeometryData,
   type NeuralAuraSpeechMorphData,
 } from './useNeuralAuraData';
-import { evaluateSpeechArticulationTargets } from './speechArticulation';
+import { evaluateSpeechArticulationTargets, speechSyncChannel } from './speechArticulation';
+import {
+  buildLiveFacialWeights,
+  computePresenterPoseTargets,
+  stepNaturalBlink,
+  type BlinkControllerState,
+} from './facialRigEval';
+import {
+  NeuralAuraFacialFeatures,
+  type LiveFacialTelemetryRef,
+} from './NeuralAuraFacialFeatures';
 import { NeuralAuraStateField } from './NeuralAuraStateField';
 import {
   P4_BOKEH_FRAG,
@@ -321,22 +332,42 @@ export function PrototypeNeuralAura() {
   const { size, viewport } = useThree();
   const data = useNeuralAuraData();
   const speechMorphs = useNeuralAuraSpeechMorphs();
+  const facialRig = useNeuralAuraFacialRig();
 
   const rootRef = useRef<THREE.Group>(null);
   const pivotRef = useRef<THREE.Group>(null);
   const bokehRef = useRef<THREE.Points>(null);
   const peripheralWebRef = useRef<THREE.LineSegments>(null);
-  const eyeSparkLRef = useRef<THREE.Mesh>(null);
-  const eyeSparkRRef = useRef<THREE.Mesh>(null);
 
   const blends = useRef({ listen: 0, think: 0, speak: 0, error: 0 });
-  const visemeSmooth = useRef({ open: 0, round: 0, spread: 0, closed: 0, energy: 0, highBand: 0 });
+  const visemeSmooth = useRef({
+    jaw: 0,
+    open: 0,
+    round: 0,
+    spread: 0,
+    fricative: 0,
+    closed: 0,
+    teethHint: 0,
+    energy: 0,
+    highBand: 0,
+  });
   const speakHoldRef = useRef(0);
   const speakFocusRef = useRef(0);
   const phraseEnergyRef = useRef(0);
   const motionPhaseRef = useRef(0);
-  const blinkTimer = useRef(2.8);
-  const blinkProg = useRef(0);
+  const blinkCtrlRef = useRef<BlinkControllerState>({ timer: 2.8, phase: 0, pendingDouble: false });
+  const gazeSmoothRef = useRef({ x: 0, y: 0, brow: 0 });
+  const facialTelemetryRef = useRef<LiveFacialTelemetryRef>({
+    weights: { jaw: 0, aa: 0, oo: 0, ee: 0, fv: 0, mbp: 0, blink: 0, brow: 0 },
+    teethHint: 0,
+    gazeX: 0,
+    gazeY: 0,
+    listen: 0,
+    think: 0,
+    speak: 0,
+    error: 0,
+    energy: 0,
+  });
 
   const built = useMemo(() => {
     if (!data) return null;
@@ -435,7 +466,10 @@ export function PrototypeNeuralAura() {
       fragmentShader: P4_HOLLOW_VEIL_FRAG,
       uniforms: { uSpeak: { value: 0 }, uThink: { value: 0 }, uError: { value: 0 }, ...visemeUniforms() },
       transparent: true,
-      depthWrite: false,
+      depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
       side: THREE.FrontSide,
     });
 
@@ -499,7 +533,8 @@ export function PrototypeNeuralAura() {
     if (!built) return;
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    const { pointer, assistantState, reducedMotion, qualityTier } = useExperienceStore.getState();
+    const { pointer, assistantState, avatarViewPreset, reducedMotion, qualityTier } =
+      useExperienceStore.getState();
 
     const damp = (cur: number, dst: number, rate: number) =>
       cur + (dst - cur) * (1 - Math.exp(-dt * rate));
@@ -511,57 +546,63 @@ export function PrototypeNeuralAura() {
 
     const { listen, think, speak, error } = blends.current;
 
-    // Brief conversational hold (~0.42s) so natural pauses between clauses keep P4 poised facing viewer
+    // Sustained presenter pause-hold (~0.55s) so inter-sentence pauses stay steadily front-facing
     if (assistantState === 'speaking') {
-      speakHoldRef.current = 0.42;
+      speakHoldRef.current = 0.55;
     } else if (speakHoldRef.current > 0) {
       speakHoldRef.current = Math.max(0, speakHoldRef.current - dt);
     }
     const speakingEngaged = assistantState === 'speaking' || speakHoldRef.current > 0;
-    const targetSpeakFocus = speakingEngaged ? 1 : 0;
     speakFocusRef.current = damp(
       speakFocusRef.current,
-      targetSpeakFocus,
-      speakingEngaged ? 2.6 : 1.65,
+      speakingEngaged ? 1 : 0,
+      speakingEngaged ? 2.5 : 1.5,
     );
     const speakFocus = speakFocusRef.current;
 
-    // Evaluate real-time viseme + 3-band Web Audio FFT targets with smooth asymmetric attack/release
-    const targetVis = evaluateSpeechArticulationTargets(speak, listen, t);
+    // Evaluate coordinated 6-channel presenter viseme + jaw + Web Audio FFT targets
+    const targetVis = evaluateSpeechArticulationTargets(
+      error > 0.25 ? 0 : speak,
+      listen,
+      t,
+    );
     const v = visemeSmooth.current;
-    const smoothLerp = (cur: number, dst: number) => {
-      const rate = dst > cur ? 17.0 : 11.5;
+    const smoothLerp = (cur: number, dst: number, fast = 16.0, release = 10.5) => {
+      const rate = dst > cur ? fast : release;
       return damp(cur, dst, rate);
     };
     const motionScale = reducedMotion ? 0.35 : 1.0;
-    v.open = smoothLerp(v.open, targetVis.open * motionScale);
-    v.round = smoothLerp(v.round, targetVis.round * motionScale);
-    v.spread = smoothLerp(v.spread, targetVis.spread * motionScale);
-    v.closed = smoothLerp(v.closed, targetVis.closed * motionScale);
-    v.energy = smoothLerp(v.energy, targetVis.energy);
-    v.highBand = smoothLerp(v.highBand, targetVis.highBand);
+    v.jaw = smoothLerp(v.jaw, targetVis.jaw * motionScale, 14.5, 9.5);
+    v.open = smoothLerp(v.open, targetVis.open * motionScale, 16.5, 11.0);
+    v.round = smoothLerp(v.round, targetVis.round * motionScale, 15.5, 10.5);
+    v.spread = smoothLerp(v.spread, targetVis.spread * motionScale, 16.5, 11.0);
+    v.fricative = smoothLerp(v.fricative, targetVis.fricative * motionScale, 18.0, 12.0);
+    v.closed = smoothLerp(v.closed, targetVis.closed * motionScale, 18.0, 11.5);
+    v.teethHint = smoothLerp(v.teethHint, targetVis.teethHint * motionScale, 14.0, 10.0);
+    v.energy = smoothLerp(v.energy, targetVis.energy, 15.0, 10.0);
+    v.highBand = smoothLerp(v.highBand, targetVis.highBand, 16.0, 11.0);
 
     // Smooth low-pass conversational phrase energy driven strictly by real audio & articulation
     const instSpeechDrive =
-      speak * Math.min(1, v.energy * 0.95 + (v.open + v.round + v.spread) * 0.38);
+      speak * Math.min(1, v.energy * 0.92 + (v.jaw + v.open + v.round + v.spread) * 0.28);
     phraseEnergyRef.current = damp(
       phraseEnergyRef.current,
       instSpeechDrive,
-      instSpeechDrive > phraseEnergyRef.current ? 7.5 : 3.2,
+      instSpeechDrive > phraseEnergyRef.current ? 7.0 : 3.0,
     );
     const phraseEnergy = phraseEnergyRef.current;
     if (!reducedMotion) {
-      motionPhaseRef.current += dt * (1.0 + speak * (0.75 + phraseEnergy * 1.45) + think * 0.55);
+      motionPhaseRef.current += dt * (1.0 + speak * (0.65 + phraseEnergy * 1.25) + think * 0.45);
     }
     const mPhase = motionPhaseRef.current;
 
-    // Quality-tier adaptive particle density
-    const cloudRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.72 : 0.45;
-    const bokehRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.65 : 0.35;
+    // Quality-tier adaptive particle density (restrained slightly over front face for C8 facial clarity)
+    const cloudRatio = qualityTier === 'high' ? 0.82 : qualityTier === 'medium' ? 0.60 : 0.38;
+    const bokehRatio = qualityTier === 'high' ? 0.92 : qualityTier === 'medium' ? 0.60 : 0.35;
     built.cloudGeo.setDrawRange(0, Math.floor(built.cloudCount * cloudRatio));
     built.bokehGeo.setDrawRange(0, Math.floor(built.bokehCount * bokehRatio));
 
-    // 1. Responsive heroic framing + subtle breath-coupled speaking poise
+    // 1. Responsive heroic framing + subtle calm breathing
     const isDesktop = size.width >= 1024;
     const targetX = isDesktop ? -viewport.width * 0.272 : 0.02;
     const targetY = isDesktop ? 0.24 : 0.30;
@@ -572,150 +613,136 @@ export function PrototypeNeuralAura() {
 
       const floatY = reducedMotion
         ? 0
-        : Math.sin(t * 1.04) * 0.034 + speakFocus * (0.02 + Math.sin(mPhase * 1.35) * 0.014 * phraseEnergy);
-      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.012 + phraseEnergy * 0.014);
+        : Math.sin(t * 0.98) * 0.024 + speakFocus * (0.015 + Math.sin(mPhase * 1.2) * 0.010 * phraseEnergy);
+      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.008 + phraseEnergy * 0.010);
       rootRef.current.position.x = damp(rootRef.current.position.x, targetX, 4.8);
       rootRef.current.position.y = damp(rootRef.current.position.y, targetY + floatY, 4.8);
       rootRef.current.scale.setScalar(damp(rootRef.current.scale.x, baseScale * speakScaleLift, 4.5));
     }
 
-    // 2. Sculptural 3/4 resting poise -> smooth front-facing camera turn when SPEAKING
-    //    Compute exact yaw facing camera at [0, 0.05, 5.1] from P4's viewport position.
+    // 2. Shared Professional Presenter Orientation, Gaze & Natural Blinking
+    const pose = computePresenterPoseTargets({
+      assistantState,
+      avatarViewPreset,
+      isDesktop,
+      targetX,
+      camZ: 5.1,
+      pointerX: pointer.x,
+      pointerY: pointer.y,
+      reducedMotion,
+      elapsed: t,
+      motionPhase: mPhase,
+      listen,
+      think,
+      speak,
+      error,
+      speakFocus,
+      phraseEnergy,
+    });
+
+    const blinkVal = stepNaturalBlink(blinkCtrlRef.current, dt, t, reducedMotion);
+    gazeSmoothRef.current.x = damp(gazeSmoothRef.current.x, pose.gazeX, 6.5);
+    gazeSmoothRef.current.y = damp(gazeSmoothRef.current.y, pose.gazeY, 6.5);
+    gazeSmoothRef.current.brow = damp(gazeSmoothRef.current.brow, pose.browLift, 4.8);
+
     if (pivotRef.current) {
-      const restYaw = isDesktop ? 1.06 : 0.78;
-      const frontYaw = Math.atan2(-targetX, 5.1);
-      const listenYaw = THREE.MathUtils.lerp(restYaw, frontYaw, 0.34);
-      const thinkYaw = restYaw + 0.07;
+      const yawRate = speakingEngaged ? 2.6 : 2.0;
+      const pitchRate = speakingEngaged ? 3.2 : 2.6;
+      pivotRef.current.rotation.y = damp(pivotRef.current.rotation.y, pose.targetYaw, yawRate);
+      pivotRef.current.rotation.x = damp(pivotRef.current.rotation.x, pose.targetPitch, pitchRate);
+      pivotRef.current.rotation.z = damp(pivotRef.current.rotation.z, pose.targetRoll, 2.6);
 
-      // Smooth state-driven base orientation (no snapping; returns smoothly when speech ends)
-      let baseYaw = restYaw;
-      baseYaw = THREE.MathUtils.lerp(baseYaw, listenYaw, listen);
-      baseYaw = THREE.MathUtils.lerp(baseYaw, thinkYaw, think * (1 - speakFocus));
-      baseYaw = THREE.MathUtils.lerp(baseYaw, frontYaw, speakFocus);
-
-      const idleY = reducedMotion ? 0 : Math.sin(t * 0.42) * 0.048 * (1 - speakFocus * 0.65);
-      const idleX = reducedMotion ? 0 : Math.cos(t * 0.34) * 0.016 * (1 - speakFocus * 0.5);
-
-      // Restrained organic conversational micro-motion driven strictly by real speech energy
-      const speakAmp = reducedMotion ? 0 : speak * (0.28 + phraseEnergy * 0.72);
-      const speakYawMicro =
-        speakAmp * (Math.sin(mPhase * 1.15) * 0.032 + Math.sin(mPhase * 2.15 + 1.1) * 0.014);
-      const speakPitchMicro =
-        speakAmp * (Math.sin(mPhase * 1.75) * 0.026 + (phraseEnergy - 0.32) * 0.042);
-      const speakRollMicro =
-        speakAmp * (Math.cos(mPhase * 0.92 + 0.4) * 0.024 + Math.sin(mPhase * 1.65) * 0.010);
-
-      // Soften pointer pull during active speech so P4 maintains poised front-facing contact
-      const pointerYawWeight = THREE.MathUtils.lerp(0.26, 0.10, speakFocus);
-      const pointerPitchWeight = THREE.MathUtils.lerp(0.14, 0.07, speakFocus);
-      const frontPitch = (isDesktop ? 0.035 : 0.02) * speakFocus;
-
-      const targetYaw =
-        baseYaw + (reducedMotion ? 0 : pointer.x * pointerYawWeight + idleY) + speakYawMicro;
-      const targetPitch =
-        frontPitch +
-        (reducedMotion ? 0 : -pointer.y * pointerPitchWeight + idleX) +
-        listen * 0.045 -
-        think * 0.025 +
-        speakPitchMicro;
-      const targetRoll =
-        (reducedMotion ? 0 : think * (0.042 + Math.sin(t * 0.85) * 0.014) + listen * -0.018) +
-        speakRollMicro;
-
-      const yawRate = speakingEngaged ? 2.8 : 2.1;
-      const pitchRate = speakingEngaged ? 3.4 : 2.8;
-      pivotRef.current.rotation.y = damp(pivotRef.current.rotation.y, targetYaw, yawRate);
-      pivotRef.current.rotation.x = damp(pivotRef.current.rotation.x, targetPitch, pitchRate);
-      pivotRef.current.rotation.z = damp(pivotRef.current.rotation.z, targetRoll, 2.8);
-
-      // Lightweight read-only orientation snapshot for automated QA verification
       if (typeof window !== 'undefined') {
+        const yawNow = pivotRef.current.rotation.y;
         (window as unknown as Record<string, unknown>).__p4Motion = {
           state: assistantState,
-          yaw: Number(pivotRef.current.rotation.y.toFixed(3)),
+          viewPreset: avatarViewPreset,
+          yaw: Number(yawNow.toFixed(3)),
+          yawDeg: Number(((yawNow * 180) / Math.PI).toFixed(1)),
           pitch: Number(pivotRef.current.rotation.x.toFixed(3)),
           roll: Number(pivotRef.current.rotation.z.toFixed(3)),
-          restYaw: Number(restYaw.toFixed(3)),
-          frontYaw: Number(frontYaw.toFixed(3)),
+          restYaw: Number(pose.restYaw.toFixed(3)),
+          frontYaw: Number(pose.frontYaw.toFixed(3)),
           speakFocus: Number(speakFocus.toFixed(3)),
           phraseEnergy: Number(phraseEnergy.toFixed(3)),
+          jawOpen: Number(v.jaw.toFixed(3)),
+          viseme: assistantState === 'speaking' ? speechSyncChannel.activeViseme : 'REST',
+          mouthSyncMode: useExperienceStore.getState().ttsSyncMode,
           visemeOpen: Number(v.open.toFixed(3)),
+          visemeRound: Number(v.round.toFixed(3)),
+          visemeSpread: Number(v.spread.toFixed(3)),
+          blink: Number(blinkVal.toFixed(3)),
+          renderer: 'webgl2',
         };
       }
     }
 
+    // Push live anatomical rig weights to C8 facial feature renderer (eyes, nose, lips, cavity, jaw)
+    facialTelemetryRef.current = {
+      weights: buildLiveFacialWeights(v, speak, error, blinkVal, gazeSmoothRef.current.brow),
+      teethHint: v.teethHint,
+      gazeX: gazeSmoothRef.current.x,
+      gazeY: gazeSmoothRef.current.y,
+      listen,
+      think,
+      speak,
+      error,
+      energy: v.energy,
+    };
+
     // 3. Depth-of-field bokeh & peripheral neural web parallax
     if (bokehRef.current) {
-      const px = reducedMotion ? 0 : -pointer.x * 0.18;
-      const py = reducedMotion ? 0 : -pointer.y * 0.12;
-      bokehRef.current.position.x = THREE.MathUtils.lerp(bokehRef.current.position.x, px, dt * 2.5);
-      bokehRef.current.position.y = THREE.MathUtils.lerp(bokehRef.current.position.y, py, dt * 2.5);
+      const px = reducedMotion ? 0 : -pointer.x * 0.16;
+      const py = reducedMotion ? 0 : -pointer.y * 0.10;
+      bokehRef.current.position.x = damp(bokehRef.current.position.x, px, 2.5);
+      bokehRef.current.position.y = damp(bokehRef.current.position.y, py, 2.5);
     }
     if (peripheralWebRef.current) {
-      const wx = reducedMotion ? 0 : -pointer.x * 0.24;
-      const wy = reducedMotion ? 0 : -pointer.y * 0.15;
-      peripheralWebRef.current.position.x = THREE.MathUtils.lerp(peripheralWebRef.current.position.x, wx, dt * 2.2);
-      peripheralWebRef.current.position.y = THREE.MathUtils.lerp(peripheralWebRef.current.position.y, wy, dt * 2.2);
-      peripheralWebRef.current.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.12) * 0.12;
-      built.peripheralWebMat.opacity = 0.14 + think * 0.14 + listen * 0.08 + speak * v.energy * 0.08;
+      const wx = reducedMotion ? 0 : -pointer.x * 0.22;
+      const wy = reducedMotion ? 0 : -pointer.y * 0.14;
+      peripheralWebRef.current.position.x = damp(peripheralWebRef.current.position.x, wx, 2.2);
+      peripheralWebRef.current.position.y = damp(peripheralWebRef.current.position.y, wy, 2.2);
+      peripheralWebRef.current.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.12) * 0.10;
+      built.peripheralWebMat.opacity = 0.13 + think * 0.12 + listen * 0.08 + speak * v.energy * 0.08;
     }
 
-    // 4. Delicate ocular starlight blink
-    blinkTimer.current -= dt;
-    if (blinkTimer.current <= 0) {
-      blinkProg.current = 1.0;
-      blinkTimer.current = 3.1 + (Math.sin(t * 10.9) * 0.5 + 0.5) * 3.5;
-    }
-    if (blinkProg.current > 0) {
-      blinkProg.current = Math.max(0, blinkProg.current - dt * 6.5);
-    }
-    const blinkScale = reducedMotion ? 1.0 : Math.max(0.08, 1.0 - Math.sin(blinkProg.current * Math.PI) * 0.92);
-    if (eyeSparkLRef.current && eyeSparkRRef.current) {
-      eyeSparkLRef.current.scale.y = blinkScale;
-      eyeSparkRRef.current.scale.y = blinkScale;
-    }
-    built.eyeSparkMat.color.set(error > 0.5 ? '#fda4af' : think > 0.5 ? '#fde68a' : '#c8f9ff');
-    built.eyeSparkMat.opacity = 0.56 + listen * 0.22 + think * 0.20 + speak * v.energy * 0.14;
-
-    // 5. Push synchronized uniforms across all P4 GPU layers
+    // 4. Push synchronized uniforms across all P4 GPU layers (jaw-coordinated morphs!)
     const timeVal = reducedMotion ? t * 0.15 : t;
     const pr = gl.getPixelRatio();
+    const surfaceOpen = Math.min(1, v.jaw * 0.68 + v.open * 0.42);
+    const activeSpeak = error > 0.25 ? 0 : speak;
 
-    for (const m of [built.edgeMat, built.lipMat, built.cyanChordMat, built.amberChordMat, built.cloudMat, built.streamMat]) {
+    for (const m of [built.edgeMat, built.cyanChordMat, built.amberChordMat, built.cloudMat, built.streamMat]) {
       m.uniforms.uTime.value = timeVal;
       m.uniforms.uListen.value = listen;
       m.uniforms.uThink.value = think;
-      m.uniforms.uSpeak.value = speak;
+      m.uniforms.uSpeak.value = activeSpeak;
       m.uniforms.uError.value = error;
       m.uniforms.uVisualEnergy.value = v.energy;
     }
 
-    for (const m of [built.edgeMat, built.lipMat, built.cloudMat, built.veilMat]) {
-      m.uniforms.uVisemeOpen.value = v.open;
+    for (const m of [built.edgeMat, built.cloudMat, built.veilMat]) {
+      m.uniforms.uVisemeOpen.value = surfaceOpen;
       m.uniforms.uVisemeRound.value = v.round;
       m.uniforms.uVisemeSpread.value = v.spread;
       m.uniforms.uVisemeClose.value = v.closed;
     }
 
-    built.lipMat.uniforms.uHighBand.value = v.highBand;
     built.cloudMat.uniforms.uPixelRatio.value = pr;
 
     built.bokehMat.uniforms.uTime.value = timeVal;
     built.bokehMat.uniforms.uPixelRatio.value = pr;
     built.bokehMat.uniforms.uListen.value = listen;
     built.bokehMat.uniforms.uThink.value = think;
-    built.bokehMat.uniforms.uSpeak.value = speak;
+    built.bokehMat.uniforms.uSpeak.value = activeSpeak;
     built.bokehMat.uniforms.uError.value = error;
 
-    built.veilMat.uniforms.uSpeak.value = speak;
+    built.veilMat.uniforms.uSpeak.value = activeSpeak;
     built.veilMat.uniforms.uThink.value = think;
     built.veilMat.uniforms.uError.value = error;
   });
 
   if (!data || !built) return null;
-
-  const [lx, ly, lz] = data.meta.eyeLeft;
-  const [rx, ry, rz] = data.meta.eyeRight;
 
   return (
     <group ref={rootRef}>
@@ -726,16 +753,11 @@ export function PrototypeNeuralAura() {
       <points ref={bokehRef} geometry={built.bokehGeo} material={built.bokehMat} renderOrder={1} />
 
       <group ref={pivotRef}>
-        {/* Layer 1: Ultra-faint dark hollow Fresnel depth veil */}
+        {/* Layer 1: Sculpted dark-glass anatomical depth core occluding rear wireframe clutter */}
         <mesh geometry={built.veilGeo} material={built.veilMat} renderOrder={1} />
 
-        {/* Layer 2: Variable-density dissolving cyan/sapphire profile lattice with CC0 viseme morphs */}
+        {/* Layer 2: Variable-density dissolving cyan/sapphire neural topology */}
         <lineSegments geometry={built.edgeGeo} material={built.edgeMat} renderOrder={2} />
-
-        {/* Layer 2B: Delicate neural lip-contour filigree illuminating organically during active speech */}
-        {built.hasLipEdges && (
-          <lineSegments geometry={built.lipContourGeo} material={built.lipMat} renderOrder={3} />
-        )}
 
         {/* Layer 3A & 3B: Dual-tone internal synaptic chords */}
         <lineSegments geometry={built.cyanChordGeo} material={built.cyanChordMat} renderOrder={3} />
@@ -747,13 +769,8 @@ export function PrototypeNeuralAura() {
         {/* Layer 5: Dissolving & reforming cosmic stardust cloud */}
         <points geometry={built.cloudGeo} material={built.cloudMat} renderOrder={4} />
 
-        {/* Subtle embedded ocular starlight whisper */}
-        <mesh ref={eyeSparkLRef} position={[lx, ly, lz + 0.008]} material={built.eyeSparkMat} renderOrder={4}>
-          <circleGeometry args={[0.015, 16]} />
-        </mesh>
-        <mesh ref={eyeSparkRRef} position={[rx, ry, rz + 0.008]} material={built.eyeSparkMat} renderOrder={4}>
-          <circleGeometry args={[0.015, 16]} />
-        </mesh>
+        {/* Layer 6 (C8): Coherent Anatomical Eyes, Brows, Nose, Lips, Dark Mouth Cavity, Teeth Whisper & Jaw */}
+        {facialRig && <NeuralAuraFacialFeatures rig={facialRig} telemetryRef={facialTelemetryRef} />}
       </group>
     </group>
   );

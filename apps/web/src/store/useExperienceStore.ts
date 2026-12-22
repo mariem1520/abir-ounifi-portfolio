@@ -19,6 +19,7 @@ export type AvatarVariant =
   | 'legacy-a1';
 export type QualityTier = 'high' | 'medium' | 'eco';
 export type StageRendererMode = 'webgl2' | 'canvas2d-fallback';
+export type AvatarViewPreset = 'presenter' | 'front' | 'three-quarter';
 export type PortfolioRoute =
   | 'home'
   | 'about'
@@ -88,6 +89,7 @@ interface ExperienceStoreState {
   qualityTier: QualityTier;
   reducedMotion: boolean;
   rendererMode: StageRendererMode;
+  avatarViewPreset: AvatarViewPreset;
 
   // Preloader & Reveal
   preloaderDone: boolean;
@@ -124,6 +126,7 @@ interface ExperienceStoreState {
   setQualityTier: (tier: QualityTier) => void;
   setReducedMotion: (reduced: boolean) => void;
   setRendererMode: (mode: StageRendererMode) => void;
+  setAvatarViewPreset: (preset: AvatarViewPreset) => void;
   completePreloader: () => void;
   replayPreloader: () => void;
   setRoute: (route: PortfolioRoute) => void;
@@ -181,6 +184,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
       ? Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       : false,
   rendererMode: 'webgl2',
+  avatarViewPreset: 'presenter',
 
   preloaderDone: false,
   preloaderRunId: 1,
@@ -221,6 +225,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   setQualityTier: (qualityTier) => set({ qualityTier }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
   setRendererMode: (rendererMode) => set({ rendererMode }),
+  setAvatarViewPreset: (avatarViewPreset) => set({ avatarViewPreset }),
   completePreloader: () => set({ preloaderDone: true }),
   replayPreloader: () =>
     set((s) => ({
