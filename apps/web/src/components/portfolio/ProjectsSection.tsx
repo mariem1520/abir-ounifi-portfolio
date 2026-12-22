@@ -144,6 +144,28 @@ export function ProjectsSection({
           </figure>
         )}
 
+        {/* Additional Verified Repository Figures Gallery (when available) */}
+        {selectedProject.gallery && selectedProject.gallery.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {selectedProject.gallery.map((item, idx) => (
+              <figure
+                key={`${selectedProject.id}-fig-${idx}`}
+                className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#030b1a]"
+              >
+                <img
+                  src={item.url}
+                  alt={item.caption}
+                  className="max-h-[210px] w-full bg-[#051024] object-contain object-center p-1.5"
+                  loading="lazy"
+                />
+                <figcaption className="border-t border-white/[0.06] px-3 py-2 text-[10.5px] leading-snug text-slate-400">
+                  {item.caption}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+
         {/* Overview + Artifact Scope Transparency */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#041024]/75 p-4">
           <h3 className="rz-mono text-[10px] tracking-[0.18em] text-[#00d4ff] uppercase">

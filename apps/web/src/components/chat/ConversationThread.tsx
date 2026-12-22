@@ -20,6 +20,7 @@ interface ConversationThreadProps {
   onBackToOverview: () => void;
   onReplayVoice: (messageId: string, content: string) => void;
   onStopVoice: () => void;
+  onStopListening: () => void;
   onRetryMessage: (previousUserText: string) => void;
   onActionHint: (action: AssistantActionHint) => void;
   onClearHistory: () => void;
@@ -36,6 +37,7 @@ export function ConversationThread({
   onBackToOverview,
   onReplayVoice,
   onStopVoice,
+  onStopListening,
   onRetryMessage,
   onActionHint,
   onClearHistory,
@@ -152,18 +154,29 @@ export function ConversationThread({
               {interimTranscript || 'awaiting speech input...'}
             </p>
           </div>
-          {/* Live 5-bar RMS meter driven strictly by real Web Audio AnalyserNode */}
-          <div className="flex h-6 shrink-0 items-end gap-[3px]" aria-hidden="true">
-            {[0.55, 0.85, 1.0, 0.8, 0.5].map((weight, i) => {
-              const hPct = Math.max(16, Math.min(100, Math.round(audioEnergy * weight * 115)));
-              return (
-                <span
-                  key={i}
-                  className="w-[3px] rounded-full bg-cyan-300 transition-[height] duration-75"
-                  style={{ height: `${hPct}%` }}
-                />
-              );
-            })}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Live 5-bar RMS meter driven strictly by real Web Audio AnalyserNode */}
+            <div className="flex h-6 shrink-0 items-end gap-[3px]" aria-hidden="true">
+              {[0.55, 0.85, 1.0, 0.8, 0.5].map((weight, i) => {
+                const hPct = Math.max(16, Math.min(100, Math.round(audioEnergy * weight * 115)));
+                return (
+                  <span
+                    key={i}
+                    className="w-[3px] rounded-full bg-cyan-300 transition-[height] duration-75"
+                    style={{ height: `${hPct}%` }}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={onStopListening}
+              aria-label="Stop microphone listening"
+              className="rz-mono inline-flex cursor-pointer items-center gap-1 rounded-full border border-cyan-300/50 bg-cyan-400/15 px-2.5 py-1 text-[9.5px] tracking-[0.12em] text-cyan-100 uppercase transition hover:bg-cyan-400/25"
+            >
+              <Square className="h-2.5 w-2.5 fill-current" />
+              stop
+            </button>
           </div>
         </div>
       )}

@@ -55,6 +55,28 @@ export interface SpeechPlaybackCallbacks {
   onError: (err: Error) => void;
 }
 
+export type MicPermissionState = 'granted' | 'denied' | 'prompt' | 'unknown';
+
+/**
+ * Safely queries Chrome/browser microphone permission state without triggering a prompt.
+ */
+export async function queryMicPermissionState(): Promise<MicPermissionState> {
+  if (typeof navigator === 'undefined' || !navigator.permissions?.query) {
+    return 'unknown';
+  }
+  try {
+    const status = await navigator.permissions.query({
+      name: 'microphone' as PermissionName,
+    });
+    if (status.state === 'granted' || status.state === 'denied' || status.state === 'prompt') {
+      return status.state;
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 export interface MicMonitorHandle {
   stop: () => void;
 }
@@ -66,6 +88,7 @@ class AudioSyncEngine {
   private micRafId: number | null = null;
   private micStream: MediaStream | null = null;
   private micSourceNode: MediaStreamAudioSourceNode | null = null;
+  private micAnalyserNode: AnalyserNode | null = null;
   private smoothRms = 0;
   private smoothLow = 0;
   private smoothMid = 0;
@@ -266,9 +289,21 @@ class AudioSyncEngine {
       }
       this.micSourceNode = null;
     }
+    if (this.micAnalyserNode) {
+      try {
+        this.micAnalyserNode.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.micAnalyserNode = null;
+    }
     if (this.micStream) {
       for (const track of this.micStream.getTracks()) {
-        track.stop();
+        try {
+          track.stop();
+        } catch {
+          // Ignore track stop failure
+        }
       }
       this.micStream = null;
     }
@@ -277,50 +312,84 @@ class AudioSyncEngine {
 
   /**
    * Captures real microphone audio via Web Audio API `AnalyserNode` and streams
-   * live RMS amplitude (`0..1`) during LISTENING.
+   * live RMS amplitude (`0..1`) during LISTENING, with secure-context checks and
+   * progressive constraint fallback for Windows/Bluetooth/USB microphones.
    */
   public async startMicMonitor(onEnergy: (rms: number) => void): Promise<MicMonitorHandle> {
     this.stopMicMonitor();
+
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      throw Object.assign(
+        new Error('Microphone access requires HTTPS or http://localhost (secure context).'),
+        { code: 'insecure-context' },
+      );
+    }
+
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      throw Object.assign(new Error('Microphone access is not supported in this browser.'), {
+      throw Object.assign(new Error('Microphone audio capture is not supported in this browser.'), {
         code: 'unsupported',
       });
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      // Fallback to unconstrained `{ audio: true }` for drivers/headsets that reject audio constraints
+      if (name === 'OverconstrainedError' || name === 'TypeError' || name === 'ConstraintNotSatisfiedError') {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } else {
+        throw err;
+      }
+    }
 
-    const ctx = await this.ensureContext();
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.68;
-    source.connect(analyser);
+    try {
+      const ctx = await this.ensureContext();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.68;
+      source.connect(analyser);
 
-    this.micStream = stream;
-    this.micSourceNode = source;
-    const sampleBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+      this.micStream = stream;
+      this.micSourceNode = source;
+      this.micAnalyserNode = analyser;
+      const sampleBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
 
-    const tick = () => {
-      if (!this.micStream) return;
-      const rawRms = computeNormalizedRms(analyser, sampleBuf);
-      this.smoothedMicEnergy = this.smoothedMicEnergy * 0.5 + rawRms * 0.5;
-      onEnergy(this.smoothedMicEnergy);
+      const tick = () => {
+        if (!this.micStream) return;
+        const rawRms = computeNormalizedRms(analyser, sampleBuf);
+        this.smoothedMicEnergy = this.smoothedMicEnergy * 0.5 + rawRms * 0.5;
+        onEnergy(this.smoothedMicEnergy);
+        this.micRafId = requestAnimationFrame(tick);
+      };
       this.micRafId = requestAnimationFrame(tick);
-    };
-    this.micRafId = requestAnimationFrame(tick);
 
-    return {
-      stop: () => {
-        this.stopMicMonitor();
-        onEnergy(0);
-      },
-    };
+      return {
+        stop: () => {
+          this.stopMicMonitor();
+          onEnergy(0);
+        },
+      };
+    } catch (err) {
+      // Ensure hardware microphone indicator dot is immediately released on AudioContext failure
+      for (const track of stream.getTracks()) {
+        try {
+          track.stop();
+        } catch {
+          // Ignore
+        }
+      }
+      this.stopMicMonitor();
+      throw err;
+    }
   }
 }
 

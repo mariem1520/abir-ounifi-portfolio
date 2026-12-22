@@ -128,9 +128,10 @@ class LocalVerifiedProvider(LLMProvider):
 
         if topic == "proj_suture":
             return (
-                f"{prefix}SutureAI is a PyTorch and OpenCV research project comparing 7 deep learning architectures—CNN, LSTM, BiLSTM, GRU, BiGRU, "
-                "Encoder-Decoder, and Transformer—on synthetic wound images, followed by sliding-window mask reconstruction, skeletonization, and geometric suture point planning. "
-                "The Encoder-Decoder achieved the top README benchmark (83.10% F1, 82.99% accuracy) and 0.46 average test IoU on synthetic demo data.",
+                f"{prefix}SutureAI is a PyTorch and OpenCV educational research prototype comparing 7 deep learning architectures—Encoder-Decoder, CNN, LSTM, BiLSTM, GRU, BiGRU, "
+                "and Transformer—on synthetic wound images, followed by sliding-window mask reconstruction, skeletonization, and geometric suture entry/exit planning. "
+                "The repository reports Encoder-Decoder as the top architecture (83.2% F1 in the dashboard / 83.10% F1 and 82.99% accuracy in the README table, with 0.46 average test IoU); "
+                "all metrics are author-reported on synthetic data and are not independently or clinically validated.",
                 [UIActionHint(type="open_project", target="suture-ai", label="Open SutureAI Details")],
             )
 

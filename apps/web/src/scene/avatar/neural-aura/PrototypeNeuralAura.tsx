@@ -331,6 +331,10 @@ export function PrototypeNeuralAura() {
 
   const blends = useRef({ listen: 0, think: 0, speak: 0, error: 0 });
   const visemeSmooth = useRef({ open: 0, round: 0, spread: 0, closed: 0, energy: 0, highBand: 0 });
+  const speakHoldRef = useRef(0);
+  const speakFocusRef = useRef(0);
+  const phraseEnergyRef = useRef(0);
+  const motionPhaseRef = useRef(0);
   const blinkTimer = useRef(2.8);
   const blinkProg = useRef(0);
 
@@ -497,19 +501,37 @@ export function PrototypeNeuralAura() {
     const t = clock.getElapsedTime();
     const { pointer, assistantState, reducedMotion, qualityTier } = useExperienceStore.getState();
 
-    blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
-    blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
-    blends.current.speak = THREE.MathUtils.lerp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, dt * 6.0);
-    blends.current.error = THREE.MathUtils.lerp(blends.current.error, assistantState === 'error' ? 1 : 0, dt * 4.5);
+    const damp = (cur: number, dst: number, rate: number) =>
+      cur + (dst - cur) * (1 - Math.exp(-dt * rate));
+
+    blends.current.listen = damp(blends.current.listen, assistantState === 'listening' ? 1 : 0, 4.6);
+    blends.current.think = damp(blends.current.think, assistantState === 'thinking' ? 1 : 0, 4.0);
+    blends.current.speak = damp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, 6.2);
+    blends.current.error = damp(blends.current.error, assistantState === 'error' ? 1 : 0, 4.5);
 
     const { listen, think, speak, error } = blends.current;
+
+    // Brief conversational hold (~0.42s) so natural pauses between clauses keep P4 poised facing viewer
+    if (assistantState === 'speaking') {
+      speakHoldRef.current = 0.42;
+    } else if (speakHoldRef.current > 0) {
+      speakHoldRef.current = Math.max(0, speakHoldRef.current - dt);
+    }
+    const speakingEngaged = assistantState === 'speaking' || speakHoldRef.current > 0;
+    const targetSpeakFocus = speakingEngaged ? 1 : 0;
+    speakFocusRef.current = damp(
+      speakFocusRef.current,
+      targetSpeakFocus,
+      speakingEngaged ? 2.6 : 1.65,
+    );
+    const speakFocus = speakFocusRef.current;
 
     // Evaluate real-time viseme + 3-band Web Audio FFT targets with smooth asymmetric attack/release
     const targetVis = evaluateSpeechArticulationTargets(speak, listen, t);
     const v = visemeSmooth.current;
     const smoothLerp = (cur: number, dst: number) => {
-      const rate = dst > cur ? 18.0 : 12.5;
-      return THREE.MathUtils.lerp(cur, dst, Math.min(1, dt * rate));
+      const rate = dst > cur ? 17.0 : 11.5;
+      return damp(cur, dst, rate);
     };
     const motionScale = reducedMotion ? 0.35 : 1.0;
     v.open = smoothLerp(v.open, targetVis.open * motionScale);
@@ -519,41 +541,107 @@ export function PrototypeNeuralAura() {
     v.energy = smoothLerp(v.energy, targetVis.energy);
     v.highBand = smoothLerp(v.highBand, targetVis.highBand);
 
+    // Smooth low-pass conversational phrase energy driven strictly by real audio & articulation
+    const instSpeechDrive =
+      speak * Math.min(1, v.energy * 0.95 + (v.open + v.round + v.spread) * 0.38);
+    phraseEnergyRef.current = damp(
+      phraseEnergyRef.current,
+      instSpeechDrive,
+      instSpeechDrive > phraseEnergyRef.current ? 7.5 : 3.2,
+    );
+    const phraseEnergy = phraseEnergyRef.current;
+    if (!reducedMotion) {
+      motionPhaseRef.current += dt * (1.0 + speak * (0.75 + phraseEnergy * 1.45) + think * 0.55);
+    }
+    const mPhase = motionPhaseRef.current;
+
     // Quality-tier adaptive particle density
     const cloudRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.72 : 0.45;
     const bokehRatio = qualityTier === 'high' ? 1.0 : qualityTier === 'medium' ? 0.65 : 0.35;
     built.cloudGeo.setDrawRange(0, Math.floor(built.cloudCount * cloudRatio));
     built.bokehGeo.setDrawRange(0, Math.floor(built.bokehCount * bokehRatio));
 
-    // 1. Responsive heroic framing
+    // 1. Responsive heroic framing + subtle breath-coupled speaking poise
+    const isDesktop = size.width >= 1024;
+    const targetX = isDesktop ? -viewport.width * 0.272 : 0.02;
+    const targetY = isDesktop ? 0.24 : 0.30;
     if (rootRef.current) {
-      const isDesktop = size.width >= 1024;
-      const targetX = isDesktop ? -viewport.width * 0.272 : 0.02;
-      const targetY = isDesktop ? 0.24 : 0.30;
       const baseScale = isDesktop
         ? Math.min(viewport.height * 0.288, viewport.width * 0.168)
         : Math.min(viewport.height * 0.256, viewport.width * 0.378);
 
-      const floatY = reducedMotion ? 0 : Math.sin(t * 1.08) * 0.038;
-      rootRef.current.position.x = THREE.MathUtils.lerp(rootRef.current.position.x, targetX, dt * 5);
-      rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, targetY + floatY, dt * 5);
-      rootRef.current.scale.setScalar(THREE.MathUtils.lerp(rootRef.current.scale.x, baseScale, dt * 5));
+      const floatY = reducedMotion
+        ? 0
+        : Math.sin(t * 1.04) * 0.034 + speakFocus * (0.02 + Math.sin(mPhase * 1.35) * 0.014 * phraseEnergy);
+      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.012 + phraseEnergy * 0.014);
+      rootRef.current.position.x = damp(rootRef.current.position.x, targetX, 4.8);
+      rootRef.current.position.y = damp(rootRef.current.position.y, targetY + floatY, 4.8);
+      rootRef.current.scale.setScalar(damp(rootRef.current.scale.x, baseScale * speakScaleLift, 4.5));
     }
 
-    // 2. Sculptural 3/4-profile feminine poise + subtle energy-coupled conversational head micro-motion
+    // 2. Sculptural 3/4 resting poise -> smooth front-facing camera turn when SPEAKING
+    //    Compute exact yaw facing camera at [0, 0.05, 5.1] from P4's viewport position.
     if (pivotRef.current) {
-      const isDesktop = size.width >= 1024;
-      const baseYaw = isDesktop ? 1.06 : 0.78;
-      const idleY = reducedMotion ? 0 : Math.sin(t * 0.42) * 0.055;
-      const idleX = reducedMotion ? 0 : Math.cos(t * 0.34) * 0.018;
-      const speakMicroPitch = reducedMotion ? 0 : speak * (v.energy * 0.032 - 0.01) * Math.sin(t * 2.1);
-      const targetYaw = baseYaw + (reducedMotion ? 0 : pointer.x * 0.28 + idleY);
-      const targetPitch = (reducedMotion ? 0 : -pointer.y * 0.15 + idleX) + listen * 0.04 + speakMicroPitch;
-      const targetRoll = think * (0.042 + Math.sin(t * 0.85) * 0.014);
+      const restYaw = isDesktop ? 1.06 : 0.78;
+      const frontYaw = Math.atan2(-targetX, 5.1);
+      const listenYaw = THREE.MathUtils.lerp(restYaw, frontYaw, 0.34);
+      const thinkYaw = restYaw + 0.07;
 
-      pivotRef.current.rotation.y = THREE.MathUtils.lerp(pivotRef.current.rotation.y, targetYaw, dt * 3.6);
-      pivotRef.current.rotation.x = THREE.MathUtils.lerp(pivotRef.current.rotation.x, targetPitch, dt * 3.6);
-      pivotRef.current.rotation.z = THREE.MathUtils.lerp(pivotRef.current.rotation.z, targetRoll, dt * 3.0);
+      // Smooth state-driven base orientation (no snapping; returns smoothly when speech ends)
+      let baseYaw = restYaw;
+      baseYaw = THREE.MathUtils.lerp(baseYaw, listenYaw, listen);
+      baseYaw = THREE.MathUtils.lerp(baseYaw, thinkYaw, think * (1 - speakFocus));
+      baseYaw = THREE.MathUtils.lerp(baseYaw, frontYaw, speakFocus);
+
+      const idleY = reducedMotion ? 0 : Math.sin(t * 0.42) * 0.048 * (1 - speakFocus * 0.65);
+      const idleX = reducedMotion ? 0 : Math.cos(t * 0.34) * 0.016 * (1 - speakFocus * 0.5);
+
+      // Restrained organic conversational micro-motion driven strictly by real speech energy
+      const speakAmp = reducedMotion ? 0 : speak * (0.28 + phraseEnergy * 0.72);
+      const speakYawMicro =
+        speakAmp * (Math.sin(mPhase * 1.15) * 0.032 + Math.sin(mPhase * 2.15 + 1.1) * 0.014);
+      const speakPitchMicro =
+        speakAmp * (Math.sin(mPhase * 1.75) * 0.026 + (phraseEnergy - 0.32) * 0.042);
+      const speakRollMicro =
+        speakAmp * (Math.cos(mPhase * 0.92 + 0.4) * 0.024 + Math.sin(mPhase * 1.65) * 0.010);
+
+      // Soften pointer pull during active speech so P4 maintains poised front-facing contact
+      const pointerYawWeight = THREE.MathUtils.lerp(0.26, 0.10, speakFocus);
+      const pointerPitchWeight = THREE.MathUtils.lerp(0.14, 0.07, speakFocus);
+      const frontPitch = (isDesktop ? 0.035 : 0.02) * speakFocus;
+
+      const targetYaw =
+        baseYaw + (reducedMotion ? 0 : pointer.x * pointerYawWeight + idleY) + speakYawMicro;
+      const targetPitch =
+        frontPitch +
+        (reducedMotion ? 0 : -pointer.y * pointerPitchWeight + idleX) +
+        listen * 0.045 -
+        think * 0.025 +
+        speakPitchMicro;
+      const targetRoll =
+        (reducedMotion ? 0 : think * (0.042 + Math.sin(t * 0.85) * 0.014) + listen * -0.018) +
+        speakRollMicro;
+
+      const yawRate = speakingEngaged ? 2.8 : 2.1;
+      const pitchRate = speakingEngaged ? 3.4 : 2.8;
+      pivotRef.current.rotation.y = damp(pivotRef.current.rotation.y, targetYaw, yawRate);
+      pivotRef.current.rotation.x = damp(pivotRef.current.rotation.x, targetPitch, pitchRate);
+      pivotRef.current.rotation.z = damp(pivotRef.current.rotation.z, targetRoll, 2.8);
+
+      // Lightweight read-only orientation snapshot for automated QA verification
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, unknown>).__p4Motion = {
+          state: assistantState,
+          yaw: Number(pivotRef.current.rotation.y.toFixed(3)),
+          pitch: Number(pivotRef.current.rotation.x.toFixed(3)),
+          roll: Number(pivotRef.current.rotation.z.toFixed(3)),
+          restYaw: Number(restYaw.toFixed(3)),
+          frontYaw: Number(frontYaw.toFixed(3)),
+          speakFocus: Number(speakFocus.toFixed(3)),
+          phraseEnergy: Number(phraseEnergy.toFixed(3)),
+          visemeOpen: Number(v.open.toFixed(3)),
+        };
+      }
     }
 
     // 3. Depth-of-field bokeh & peripheral neural web parallax

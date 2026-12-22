@@ -150,7 +150,11 @@ export function RecurzivShell() {
     ? (route as PortfolioSectionId)
     : 'home';
 
-  const isBusy = isStreaming || speakingMessageId !== null;
+  const isBusy =
+    isStreaming ||
+    speakingMessageId !== null ||
+    micStatus === 'listening' ||
+    micStatus === 'requesting';
   const activeToast = lastError || noticeText;
 
   const sharedSectionActions = {
@@ -246,6 +250,7 @@ export function RecurzivShell() {
                   onBackToOverview={() => setChatOpen(false)}
                   onReplayVoice={(id, text) => void speakMessage(id, text)}
                   onStopVoice={stopVoiceOutput}
+                  onStopListening={() => void toggleMicrophone()}
                   onRetryMessage={(prompt) => void sendMessage(prompt)}
                   onActionHint={handleActionHint}
                   onClearHistory={handleClearConversation}

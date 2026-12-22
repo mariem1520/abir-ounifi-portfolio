@@ -94,7 +94,7 @@
       "title": "SutureAI — Wound Detection & Suture Planning",
       "domain": "Medical Imaging & PyTorch Deep Learning",
       "stack": ["Python", "PyTorch", "Google Colab", "OpenCV", "Scikit-learn", "scikit-image", "Pandas"],
-      "highlights": "Full PyTorch notebook comparing 7 deep learning architectures on synthetic wound images + skeletonization suture planning; Encoder-Decoder top score 83.10% F1 / 82.99% accuracy (dashboard screenshot 83.2% F1) and average test IoU 0.46."
+      "highlights": "Full PyTorch notebook comparing 7 deep learning architectures (Encoder-Decoder, CNN, LSTM, BiLSTM, GRU, BiGRU, Transformer) on synthetic wound images + skeletonization suture planning; author-reported top score 83.2% F1 on dashboard (83.10% F1 / 82.99% accuracy in README table, not independently validated) and average test IoU 0.46."
     },
     {
       "id": "smart-glass-rpi5",

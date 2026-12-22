@@ -58,14 +58,27 @@ let inflightP4: Promise<NeuralAuraGeometryData> | null = null;
 let cachedMorphData: NeuralAuraSpeechMorphData | null = null;
 let inflightMorph: Promise<NeuralAuraSpeechMorphData> | null = null;
 
+async function fetchJsonWithRetry<T>(url: string, label: string, attempts = 3): Promise<T> {
+  let lastErr: unknown = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, { cache: 'default' });
+      if (!res.ok) throw new Error(`Failed to fetch ${label} (${res.status})`);
+      return (await res.json()) as T;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+      }
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(`Failed to load ${label}`);
+}
+
 export function preloadNeuralAuraData(): Promise<NeuralAuraGeometryData> {
   if (cachedP4Data) return Promise.resolve(cachedP4Data);
   if (!inflightP4) {
-    inflightP4 = fetch(P4_DATA_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch P4 Neural Aura topology (${res.status})`);
-        return res.json() as Promise<NeuralAuraGeometryData>;
-      })
+    inflightP4 = fetchJsonWithRetry<NeuralAuraGeometryData>(P4_DATA_URL, 'P4 Neural Aura topology')
       .then((json) => {
         cachedP4Data = json;
         return json;
@@ -81,11 +94,7 @@ export function preloadNeuralAuraData(): Promise<NeuralAuraGeometryData> {
 export function preloadNeuralAuraSpeechMorphs(): Promise<NeuralAuraSpeechMorphData> {
   if (cachedMorphData) return Promise.resolve(cachedMorphData);
   if (!inflightMorph) {
-    inflightMorph = fetch(P4_MORPH_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch P4 speech morphs (${res.status})`);
-        return res.json() as Promise<NeuralAuraSpeechMorphData>;
-      })
+    inflightMorph = fetchJsonWithRetry<NeuralAuraSpeechMorphData>(P4_MORPH_URL, 'P4 speech morphs')
       .then((json) => {
         cachedMorphData = json;
         return json;

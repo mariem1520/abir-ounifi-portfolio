@@ -218,10 +218,13 @@ export function NeuralAuraStateField() {
     const t = clock.getElapsedTime();
     const { assistantState, reducedMotion } = useExperienceStore.getState();
 
-    blends.current.listen = THREE.MathUtils.lerp(blends.current.listen, assistantState === 'listening' ? 1 : 0, dt * 4.5);
-    blends.current.think = THREE.MathUtils.lerp(blends.current.think, assistantState === 'thinking' ? 1 : 0, dt * 4.0);
-    blends.current.speak = THREE.MathUtils.lerp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, dt * 5.5);
-    blends.current.error = THREE.MathUtils.lerp(blends.current.error, assistantState === 'error' ? 1 : 0, dt * 4.5);
+    const damp = (cur: number, dst: number, rate: number) =>
+      cur + (dst - cur) * (1 - Math.exp(-dt * rate));
+
+    blends.current.listen = damp(blends.current.listen, assistantState === 'listening' ? 1 : 0, 4.5);
+    blends.current.think = damp(blends.current.think, assistantState === 'thinking' ? 1 : 0, 4.0);
+    blends.current.speak = damp(blends.current.speak, assistantState === 'speaking' ? 1 : 0, 5.8);
+    blends.current.error = damp(blends.current.error, assistantState === 'error' ? 1 : 0, 4.5);
 
     const { listen, think, speak, error } = blends.current;
 

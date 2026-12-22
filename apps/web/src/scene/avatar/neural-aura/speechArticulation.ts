@@ -168,10 +168,10 @@ export function evaluateSpeechArticulationTargets(
     }
 
     return {
-      open: clamp01(open * 0.88),
-      round: clamp01(round * 0.86),
-      spread: clamp01(spread * 0.82),
-      closed: clamp01(closed * 0.78),
+      open: clamp01(open * 0.74),
+      round: clamp01(round * 0.76),
+      spread: clamp01(spread * 0.74),
+      closed: clamp01(closed * 0.72),
       energy: clamp01(rms * 1.15),
       highBand: clamp01(high),
     };

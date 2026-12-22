@@ -5,7 +5,11 @@ import {
   synthesizeFemaleVoice,
   type HistoryTurn,
 } from '../services/assistantApi';
-import { audioSyncEngine, type MicMonitorHandle } from '../services/audioSyncEngine';
+import {
+  audioSyncEngine,
+  queryMicPermissionState,
+  type MicMonitorHandle,
+} from '../services/audioSyncEngine';
 import { speechSyncChannel } from '../scene/avatar/neural-aura/speechArticulation';
 import {
   isSpeechRecognitionSupported,
@@ -30,6 +34,7 @@ export function useAssistantController() {
   const ttsAbortRef = useRef<AbortController | null>(null);
   const recSessionRef = useRef<RecognitionSession | null>(null);
   const micHandleRef = useRef<MicMonitorHandle | null>(null);
+  const micAttemptIdRef = useRef(0);
   const listeningActiveRef = useRef(false);
   const speechTriggeredSubmitRef = useRef(false);
 
@@ -47,15 +52,20 @@ export function useAssistantController() {
   }, []);
 
   const stopListeningInternal = useCallback((abortRecognition = false) => {
+    micAttemptIdRef.current += 1;
     listeningActiveRef.current = false;
     if (recSessionRef.current) {
-      if (abortRecognition) recSessionRef.current.abort();
-      else recSessionRef.current.stop();
+      const session = recSessionRef.current;
       recSessionRef.current = null;
+      if (abortRecognition) session.abort();
+      else session.stop();
     }
     if (micHandleRef.current) {
-      micHandleRef.current.stop();
+      const handle = micHandleRef.current;
       micHandleRef.current = null;
+      handle.stop();
+    } else {
+      audioSyncEngine.stopMicMonitor();
     }
     speechSyncChannel.pushMicRms(0);
     const store = useExperienceStore.getState();
@@ -370,73 +380,170 @@ export function useAssistantController() {
   );
 
   /**
-   * Starts/stops real microphone speech recognition + Web Audio live microphone RMS analysis
-   * driving P4's `LISTENING` state in real time, with clear permission & unsupported fallback handling.
+   * Starts/stops Chrome-compatible SpeechRecognition + non-contending Web Audio live mic RMS.
+   *
+   * Key Chrome fixes (Milestone C6):
+   * - Verifies secure context (HTTPS / localhost) and Chrome permission state cleanly.
+   * - Never marks UI as `LISTENING` until `SpeechRecognition` actually emits `onStart` / `onAudioStart`.
+   * - Starts `SpeechRecognition` first inside the user gesture to avoid Windows WASAPI exclusive-mode
+   *   contention with `getUserMedia()`, then attaches optional live RMS analysis non-blockingly—and
+   *   auto-retries standalone SpeechRecognition once if `audio-capture` contention ever occurs.
+   * - Handles `no-speech` cleanly without trapping the avatar in red `ERROR`.
    */
   const toggleMicrophone = useCallback(async () => {
     const store = useExperienceStore.getState();
 
-    // If currently listening, stop gracefully so SpeechRecognition finalizes any buffered speech
-    if (listeningActiveRef.current || store.micStatus === 'listening') {
-      stopListeningInternal(false);
-      if (!speechTriggeredSubmitRef.current && useExperienceStore.getState().assistantState === 'listening') {
+    // If currently requesting or listening, stop cleanly (finalizing buffered speech if active)
+    if (
+      listeningActiveRef.current ||
+      store.micStatus === 'listening' ||
+      store.micStatus === 'requesting'
+    ) {
+      const wasRequesting = store.micStatus === 'requesting';
+      stopListeningInternal(wasRequesting);
+      if (
+        !speechTriggeredSubmitRef.current &&
+        useExperienceStore.getState().assistantState === 'listening'
+      ) {
         useExperienceStore.getState().setAssistantState('idle');
       }
       return;
     }
 
-    // Stop any running chat stream or TTS playback cleanly before listening
+    // Unlock Web Audio synchronously inside user gesture before any await
+    audioSyncEngine.ensureContext().catch(() => {
+      // Handled gracefully if autoplay/audio context is blocked
+    });
+
+    // Interrupt any running chat stream or TTS playback cleanly before listening
     if (chatAbortRef.current) {
       chatAbortRef.current.abort();
       chatAbortRef.current = null;
     }
     stopVoiceOutput();
 
-    if (!isSpeechRecognitionSupported()) {
+    // 1. Explicit secure-context check (HTTPS or localhost required by Chrome for mic & STT)
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
       const msg =
-        'Voice speech recognition is not supported in this browser (try Chrome or Edge). Text conversation remains fully available.';
+        'Microphone access requires HTTPS or http://localhost. Text conversation remains fully available below.';
       store.setMicStatus('unsupported');
       store.setLastError(msg);
-      store.setAssistantState('error');
+      return;
+    }
+
+    // 2. SpeechRecognition browser capability check (graceful text fallback, no false listening state)
+    if (!isSpeechRecognitionSupported()) {
+      const msg =
+        'Voice speech recognition is not supported in this browser (use Google Chrome or Edge). Text conversation remains fully available below.';
+      store.setMicStatus('unsupported');
+      store.setLastError(msg);
+      return;
+    }
+
+    // 3. Fast pre-check of Chrome permission state (without locking hardware)
+    const permState = await queryMicPermissionState();
+    if (permState === 'denied') {
+      store.setMicStatus('denied');
+      store.setLastError(
+        'Microphone permission is blocked in Chrome. Click the tune/lock icon left of the address bar, allow Microphone, then tap the mic again—or continue by text.',
+      );
       return;
     }
 
     store.setLastError(null);
+    store.setInterimTranscript('');
     store.setMicStatus('requesting');
+    store.setChatOpen(true);
+    store.setMobilePanelOpen(true);
     speechTriggeredSubmitRef.current = false;
 
-    try {
-      // Request real microphone access and bind Web Audio API AnalyserNode for live mic amplitude!
-      let lastMicUiPush = 0;
-      const micHandle = await audioSyncEngine.startMicMonitor((rms) => {
-        if (listeningActiveRef.current) {
-          speechSyncChannel.pushMicRms(rms);
-          const now = performance.now();
-          if (now - lastMicUiPush >= 60) {
-            lastMicUiPush = now;
-            useExperienceStore.getState().setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
-          }
-        }
-      });
-      micHandleRef.current = micHandle;
+    const launchRecognition = (attachMicMonitor: boolean, allowStandaloneRetry: boolean) => {
+      const attemptId = ++micAttemptIdRef.current;
 
-      listeningActiveRef.current = true;
-      useExperienceStore.getState().setMicStatus('listening');
-      useExperienceStore.getState().setAssistantState('listening');
-      useExperienceStore.getState().setChatOpen(true);
+      const confirmLiveListening = () => {
+        if (micAttemptIdRef.current !== attemptId) return;
+        if (!listeningActiveRef.current) {
+          listeningActiveRef.current = true;
+          const st = useExperienceStore.getState();
+          st.setMicStatus('listening');
+          st.setAssistantState('listening');
+        }
+      };
+
+      const startOptionalMicMonitor = () => {
+        if (!attachMicMonitor || micHandleRef.current || micAttemptIdRef.current !== attemptId) {
+          return;
+        }
+        let lastMicUiPush = 0;
+        void audioSyncEngine
+          .startMicMonitor((rms) => {
+            if (listeningActiveRef.current && micAttemptIdRef.current === attemptId) {
+              speechSyncChannel.pushMicRms(rms);
+              const now = performance.now();
+              if (now - lastMicUiPush >= 60) {
+                lastMicUiPush = now;
+                useExperienceStore
+                  .getState()
+                  .setAudioEnergy(rms, rms > 0.001 ? 'live-audio' : 'none');
+              }
+            }
+          })
+          .then((handle) => {
+            if (!listeningActiveRef.current || micAttemptIdRef.current !== attemptId) {
+              handle.stop();
+              return;
+            }
+            micHandleRef.current = handle;
+          })
+          .catch(() => {
+            // Non-fatal: SpeechRecognition continues uninterrupted even if dual audio stream is busy
+          });
+      };
 
       const session = startSpeechRecognition({
+        onStart: () => {
+          confirmLiveListening();
+        },
+        onAudioStart: () => {
+          confirmLiveListening();
+          startOptionalMicMonitor();
+        },
         onInterim: (transcript) => {
+          if (micAttemptIdRef.current !== attemptId) return;
+          confirmLiveListening();
           useExperienceStore.getState().setInterimTranscript(transcript);
         },
         onFinal: (finalTranscript) => {
+          if (micAttemptIdRef.current !== attemptId) return;
           speechTriggeredSubmitRef.current = true;
           stopListeningInternal(false);
           void sendMessage(finalTranscript);
         },
         onError: (code, friendlyMessage) => {
+          if (micAttemptIdRef.current !== attemptId) return;
+
+          // If Windows WASAPI audio device contention occurred while mic monitor was open,
+          // release monitor and perform 1 clean retry of SpeechRecognition standalone.
+          if (code === 'audio-capture' && allowStandaloneRetry && micHandleRef.current) {
+            stopListeningInternal(true);
+            useExperienceStore.getState().setMicStatus('requesting');
+            launchRecognition(false, false);
+            return;
+          }
+
           stopListeningInternal(true);
           const st = useExperienceStore.getState();
+
+          // `no-speech` is a normal quiet timeout, not a hardware crash: return gracefully to IDLE
+          if (code === 'no-speech') {
+            st.setMicStatus('idle');
+            st.setLastError(friendlyMessage);
+            if (st.assistantState === 'listening') {
+              st.setAssistantState('idle');
+            }
+            return;
+          }
+
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             st.setMicStatus('denied');
           } else {
@@ -446,47 +553,34 @@ export function useAssistantController() {
           st.setAssistantState('error');
         },
         onEnd: () => {
-          if (listeningActiveRef.current) {
-            stopListeningInternal(false);
-            if (!speechTriggeredSubmitRef.current && useExperienceStore.getState().assistantState === 'listening') {
-              useExperienceStore.getState().setAssistantState('idle');
-            }
+          if (micAttemptIdRef.current !== attemptId) return;
+          stopListeningInternal(false);
+          const st = useExperienceStore.getState();
+          if (!speechTriggeredSubmitRef.current && st.assistantState === 'listening') {
+            st.setAssistantState('idle');
           }
         },
       });
 
       if (!session) {
-        stopListeningInternal(true);
-        useExperienceStore.getState().setMicStatus('unsupported');
-        useExperienceStore.getState().setLastError('Speech recognition could not be initialized. Use text input below.');
-        useExperienceStore.getState().setAssistantState('error');
+        if (micAttemptIdRef.current === attemptId) {
+          const st = useExperienceStore.getState();
+          if (st.micStatus === 'requesting') {
+            st.setMicStatus('error');
+            if (!st.lastError) {
+              st.setLastError(
+                'Speech recognition could not be initialized. Please use text input below.',
+              );
+            }
+          }
+        }
         return;
       }
 
       recSessionRef.current = session;
-    } catch (err) {
-      stopListeningInternal(true);
-      const errName = err instanceof Error ? err.name : '';
-      const errCode = (err as { code?: string } | null)?.code ?? '';
-      const st = useExperienceStore.getState();
+    };
 
-      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-        st.setMicStatus('denied');
-        st.setLastError(
-          'Microphone permission was denied. Enable microphone access in browser settings or continue using text chat.',
-        );
-      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-        st.setMicStatus('error');
-        st.setLastError('No microphone device was found. You can continue chatting by text.');
-      } else if (errCode === 'unsupported') {
-        st.setMicStatus('unsupported');
-        st.setLastError('Microphone audio capture is unsupported in this browser. Text chat remains fully functional.');
-      } else {
-        st.setMicStatus('error');
-        st.setLastError('Unable to access microphone right now. Text chat remains fully functional.');
-      }
-      st.setAssistantState('error');
-    }
+    launchRecognition(true, true);
   }, [sendMessage, stopListeningInternal, stopVoiceOutput]);
 
   return {

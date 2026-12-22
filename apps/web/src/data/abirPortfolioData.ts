@@ -45,6 +45,7 @@ export interface VerifiedProjectItem {
   imageUrl?: string;
   imageCaption?: string;
   imageFit?: 'cover' | 'contain';
+  gallery?: readonly { url: string; caption: string }[];
   overview: string;
   objectives: readonly string[];
   architecture: readonly string[];
@@ -355,24 +356,36 @@ export const ABIR_VERIFIED_PROJECTS: readonly VerifiedProjectItem[] = [
     collaboration: 'Biomedical AI Project · Abir Ounifi',
     artifactStatus: 'Source Code',
     artifactNote:
-      'Complete 3.7 MB PyTorch / Google Colab Jupyter Notebook (`SutureAI_Wound_Detection.ipynb`), detailed README, and 7 experimental figures (dashboard mirrored locally).',
+      'Complete 3.7 MB PyTorch / Google Colab Jupyter Notebook (`SutureAI_Wound_Detection.ipynb`), detailed README, and 7 experimental figures (dashboard, suture-planning comparison, and wound-detection output mirrored locally).',
     repoUrl: 'https://github.com/abirounifi/SutureAI-Wound-Detection-and-Planning',
     imageUrl: '/images/projects/suture-ai-dashboard.jpg',
     imageCaption:
-      'SutureAI evaluation dashboard comparing 7 PyTorch deep learning architectures and highlighting the selected Encoder-Decoder model.',
+      'SutureAI evaluation dashboard comparing 7 PyTorch deep learning architectures (Encoder-Decoder, CNN, LSTM, BiLSTM, GRU, BiGRU, Transformer) on synthetic wound data.',
     imageFit: 'cover',
+    gallery: [
+      {
+        url: '/images/projects/suture-ai-planning.jpg',
+        caption:
+          'Ground-truth synthetic wounds (top) vs. predicted masks and geometric suture entry/exit points (bottom) across 4 test images (average IoU 0.46).',
+      },
+      {
+        url: '/images/projects/suture-ai-detection.jpg',
+        caption:
+          'SutureAI web visualization showing detected wound contours (green), proposed entry points (blue), exit points (red), and coordinate connections (yellow).',
+      },
+    ],
     overview:
-      'End-to-end PyTorch and OpenCV research prototype combining automated wound detection with classical geometric image processing for suture point planning. Trains and compares seven neural network architectures on a synthetically generated wound dataset (2,200 images split 1,500/300/400) before applying sliding-window segmentation, skeletonization, and perpendicular entry/exit point calculation.',
+      'End-to-end PyTorch and OpenCV research prototype exploring automatic wound detection and geometric suture-point calculation using synthetic wound imagery. Implements and compares seven deep learning architectures (Encoder-Decoder, CNN, LSTM, BiLSTM, GRU, BiGRU, and Transformer) on a synthetically generated dataset (2,200 images split 1,500/300/400), followed by sliding-window mask reconstruction, skeletonization, and perpendicular entry/exit coordinate estimation.',
     objectives: [
-      'Programmatically generate synthetic wound datasets (linear, curved, V-shaped, Y-shaped incisions) with illumination, noise, and 15% label-noise challenges.',
-      'Implement and benchmark 7 PyTorch architectures (CNN, LSTM, BiLSTM, GRU, BiGRU, Encoder-Decoder, Transformer) on 32×32 patches.',
-      'Reconstruct wound masks via sliding-window inference (stride 8 px, threshold 0.60) and extract central branches via skeletonization.',
-      'Compute geometric entry/exit suture coordinates (28 px spacing) and display results in an interactive dashboard.',
+      'Programmatically generate synthetic wound datasets (linear, curved, V-shaped, Y-shaped incisions) with illumination, texture, blur, noise, and 15% label-noise variations.',
+      'Implement and compare seven PyTorch architectures (Encoder-Decoder, CNN, LSTM, BiLSTM, GRU, BiGRU, Transformer) on 32×32 skin/wound patches.',
+      'Reconstruct full-image wound masks via sliding-window inference (stride 8 px, threshold 0.60) and extract central branches via skeletonization.',
+      'Calculate geometric suture entry/exit points (28 px spacing) and display contours and coordinates in an interactive visualization interface.',
     ],
     architecture: [
-      'Synthetic skin/wound generator with ground-truth binary masks (OpenCV, NumPy).',
+      'Programmatic synthetic skin/wound generator with ground-truth binary masks (OpenCV, NumPy).',
       'Unified PyTorch training harness (AdamW, lr=0.001, early stopping, Cross-Entropy + reconstruction loss for Encoder-Decoder).',
-      'Sliding-window detection map -> binary mask -> scikit-image skeletonization -> perpendicular suture point geometry.',
+      'Sliding-window detection map -> binary mask -> scikit-image skeletonization -> branch extraction -> perpendicular suture entry/exit point geometry.',
     ],
     technologies: [
       'Python',
@@ -386,13 +399,13 @@ export const ABIR_VERIFIED_PROJECTS: readonly VerifiedProjectItem[] = [
       'CUDA',
     ],
     verifiedResults: [
-      'Encoder-Decoder achieved the top patch-level score among 7 architectures: 83.10% F1, 82.99% accuracy, 82.13% precision, and 84.10% recall in the README evaluation table (dashboard screenshot reflects 83.2% F1 / 83.1% accuracy from a companion run).',
-      'Full-image sliding-window segmentation achieved an average IoU of 0.46 (range 0.38–0.51) across 4 synthetic test images, generating 20–34 candidate suture points per image.',
+      'Author-reported best patch-level score among the 7 architectures (Encoder-Decoder on synthetic data; not independently validated): 83.2% F1 / 83.1% accuracy in the dashboard screenshot (83.10% F1, 82.99% accuracy, 82.13% precision, and 84.10% recall in the README table).',
+      'Full-image sliding-window segmentation reported an average IoU of 0.46 (range 0.38–0.51) across 4 synthetic test images, producing 20–34 illustrative candidate suture points per image.',
     ],
     limitations:
-      'Trained and evaluated strictly on synthetic wound images; IoU (0.38–0.51) indicates boundary refinement and real-tissue dataset validation (e.g., SutureBot2) are needed before practical use.',
+      'Trained and evaluated strictly on synthetic wound images; all metrics (including the reported 83.2% / 83.10% F1-score) are author-reported project results and have NOT been independently or clinically validated. Boundary IoU (0.38–0.51) shows real-tissue validation and segmentation refinement are required.',
     disclaimer:
-      'Educational research prototype on synthetic data — not clinically validated and never for guiding real surgical procedures.',
+      'Educational research prototype on synthetic data — not independently validated, not a medical device, and must never guide real surgical procedures.',
   },
   {
     id: 'smart-glass-rpi5',

@@ -31,7 +31,8 @@ export function DockedChatBar({
   micStatus = 'idle',
   inputRef,
 }: DockedChatBarProps) {
-  const isListening = micStatus === 'listening' || micStatus === 'requesting';
+  const isListening = micStatus === 'listening';
+  const isRequestingMic = micStatus === 'requesting';
   const micUnavailable = micStatus === 'unsupported' || micStatus === 'denied';
 
   const hasDraft = value.trim().length > 0;
@@ -76,7 +77,9 @@ export function DockedChatBar({
           placeholder={
             isListening
               ? 'listening — speak your question or tap mic to stop...'
-              : DEMO_STUDIO_HOME.inputPlaceholder
+              : isRequestingMic
+                ? 'initializing microphone — allow browser permission if prompted...'
+                : DEMO_STUDIO_HOME.inputPlaceholder
           }
           aria-label="Ask Abir's AI Assistant a question"
           className="min-w-0 flex-1 bg-transparent px-1.5 text-[14px] text-white caret-[#00d4ff] placeholder:text-[#566a84] focus:outline-none"
@@ -88,26 +91,36 @@ export function DockedChatBar({
             type="button"
             onClick={onMicClick}
             data-mic-status={micStatus}
-            aria-label={isListening ? 'Stop listening' : 'Speak your question via microphone'}
+            aria-label={
+              isListening
+                ? 'Stop listening'
+                : isRequestingMic
+                  ? 'Cancel microphone initialization'
+                  : 'Speak your question via microphone'
+            }
             title={
               isListening
                 ? 'Listening — click to stop'
-                : micUnavailable
-                  ? 'Microphone unavailable or denied (click to retry; text chat works anytime)'
-                  : 'Speak your question via microphone'
+                : isRequestingMic
+                  ? 'Initializing microphone — click to cancel'
+                  : micUnavailable
+                    ? 'Microphone unavailable or denied (click to retry; text chat works anytime)'
+                    : 'Speak your question via microphone'
             }
             className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
               isListening
                 ? 'border border-cyan-300/80 bg-cyan-400/20 text-cyan-200 shadow-[0_0_16px_rgba(0,212,255,0.55)]'
-                : micUnavailable
-                  ? 'text-rose-300/80 hover:bg-rose-400/10 hover:text-rose-200'
-                  : 'text-[#7c92ad] hover:bg-cyan-400/10 hover:text-[#00d4ff]'
+                : isRequestingMic
+                  ? 'border border-amber-300/60 bg-amber-400/15 text-amber-200'
+                  : micUnavailable
+                    ? 'text-rose-300/80 hover:bg-rose-400/10 hover:text-rose-200'
+                    : 'text-[#7c92ad] hover:bg-cyan-400/10 hover:text-[#00d4ff]'
             }`}
           >
             {micUnavailable ? (
               <MicOff className="h-[16px] w-[16px]" />
             ) : (
-              <Mic className={`h-[16px] w-[16px] ${isListening ? 'animate-pulse' : ''}`} />
+              <Mic className={`h-[16px] w-[16px] ${isListening || isRequestingMic ? 'animate-pulse' : ''}`} />
             )}
           </button>
 

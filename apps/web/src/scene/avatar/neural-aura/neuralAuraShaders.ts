@@ -62,22 +62,25 @@ export const P4_SURFACE_EDGE_VERT = /* glsl */ `
     p += normalize(vec3(p.x, p.y * 0.35, p.z + 0.001)) * reorg * uThink * 0.018 * (0.4 + aCortex * 0.6);
 
     // SPEAKING: organic 4-shape CC0 anatomical lip, chin & lower-jaw neural articulation
+    // plus subtle audio-coupled vocal resonance radiating delicately through surrounding lines
     vec3 speechMorph =
       aMorphOpen * uVisemeOpen +
       aMorphRound * uVisemeRound +
       aMorphSpread * uVisemeSpread +
       aMorphClose * uVisemeClose;
     p += speechMorph * uSpeak;
+    float vocalResonance = sin(length(p.xy - vec2(0.0, -0.56)) * 8.5 - uTime * (4.2 + uVisualEnergy * 3.4));
+    p += normalize(vec3(p.x, p.y * 0.42, p.z + 0.01)) * vocalResonance * uSpeak * uVisualEnergy * 0.0085 * (0.35 + aMouth * 0.65);
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-    vec3 viewDir = normalize(-mvPos.xyz);
+    vec3 viewDir = normalize(-mvPos.xyz + vec3(0.0, 0.0, 0.0001));
     vec3 approxN = normalize(normalMatrix * normalize(vec3(p.x, p.y * 0.52, p.z + 0.10)));
-    vRim = pow(1.0 - abs(dot(viewDir, approxN)), 1.5);
+    vRim = pow(max(1.0 - abs(dot(viewDir, approxN)), 0.0001), 1.5);
 
     // Traveling optical impulses racing continuously along neural topology
-    float waveUp = smoothstep(0.66, 1.0, sin(p.y * 5.0 - uTime * (1.7 + uThink * 3.8) + p.z * 2.8));
-    float waveVocal = smoothstep(0.62, 1.0, sin(length(p.xy - vec2(0.0, -0.56)) * 7.2 - uTime * (3.2 + uVisualEnergy * 3.8)));
-    vPulse = max(waveUp * (0.30 + uThink * 0.95), waveVocal * (0.18 + uSpeak * (0.35 + uVisualEnergy * 0.80) + uListen * 0.50));
+    float waveUp = smoothstep(0.66, 1.0, sin(p.y * 5.0 - uTime * (1.7 + uThink * 3.8 + uSpeak * uVisualEnergy * 1.4) + p.z * 2.8));
+    float waveVocal = smoothstep(0.58, 1.0, sin(length(p.xy - vec2(0.0, -0.56)) * 7.2 - uTime * (3.2 + uVisualEnergy * 4.4)));
+    vPulse = max(waveUp * (0.30 + uThink * 0.95), waveVocal * (0.18 + uSpeak * (0.42 + uVisualEnergy * 0.88) + uListen * 0.50));
 
     vSalience = aSalience;
     vDissolve = aDissolve;
@@ -207,10 +210,10 @@ export const P4_LIP_CONTOUR_FRAG = /* glsl */ `
     col = mix(col, colRose, centerFocus * uSpeak * (0.20 + uVisualEnergy * 0.34));
     col = mix(col, colCoral, uError * 0.88);
 
-    // Whisper-invisible at rest; gracefully luminous during active speech articulation!
-    float restAlpha = 0.05;
-    float speakAlpha = uSpeak * (0.22 + uVisualEnergy * 0.44 + vArticulation * 0.18) * (0.55 + centerFocus * 0.45);
-    gl_FragColor = vec4(col, clamp(restAlpha + speakAlpha, 0.0, 0.76));
+    // Whisper-invisible at rest; razor-delicate luminous contour during front-facing speech (never over-bright!)
+    float restAlpha = 0.03;
+    float speakAlpha = uSpeak * (0.12 + uVisualEnergy * 0.24 + vArticulation * 0.11) * (0.55 + centerFocus * 0.45);
+    gl_FragColor = vec4(col, clamp(restAlpha + speakAlpha, 0.0, 0.42));
   }
 `;
 
@@ -236,7 +239,7 @@ export const P4_CHORD_VERT = /* glsl */ `
 
     float speed = mix(2.0, 3.0, uIsAmber) + uThink * 4.6 + uSpeak * (1.8 + uVisualEnergy * 2.6);
     float wave = sin(aAlong * 10.2 - uTime * speed + aPhase * 18.85);
-    vPulse = pow(smoothstep(0.42, 1.0, wave), 1.6);
+    vPulse = pow(max(smoothstep(0.42, 1.0, wave), 0.0001), 1.6);
     vAlong = aAlong;
     vY = p.y;
 
@@ -316,9 +319,9 @@ export const P4_CLOUD_VERT = /* glsl */ `
   void main() {
     vec3 p = position;
 
-    float cycleSpeed = 0.22 + uThink * 0.24 + uSpeak * (0.10 + uVisualEnergy * 0.16);
+    float cycleSpeed = 0.22 + uThink * 0.24 + uSpeak * (0.12 + uVisualEnergy * 0.22);
     float phase = fract(aSeed + uTime * cycleSpeed);
-    float travel = pow(phase, 1.35) * aDissolve * (1.0 - uListen * 0.76);
+    float travel = pow(max(phase, 0.0001), 1.35) * aDissolve * (1.0 - uListen * 0.76);
     float reach = 0.72 + aSeed * 0.85;
 
     vec3 curl = vec3(
@@ -426,9 +429,9 @@ export const P4_STREAM_VERT = /* glsl */ `
   void main() {
     vec3 p = position;
 
-    float tail = pow(aAlong, 1.65);
-    float speed = 0.95 + uThink * 1.35 + uSpeak * (0.85 + uVisualEnergy * 1.65);
-    float ampBoost = 0.12 + uSpeak * (0.04 + uVisualEnergy * 0.11);
+    float tail = pow(max(aAlong, 0.0001), 1.65);
+    float speed = 0.95 + uThink * 1.35 + uSpeak * (0.95 + uVisualEnergy * 1.95);
+    float ampBoost = 0.12 + uSpeak * (0.055 + uVisualEnergy * 0.135);
     float swayY =
       (sin(uTime * speed - aAlong * 5.2 + aStrand * 6.2831) * 0.72 +
        sin(uTime * (speed * 1.65) - aAlong * 9.5 + aStrand * 13.4) * 0.28) *
@@ -437,7 +440,7 @@ export const P4_STREAM_VERT = /* glsl */ `
     float swayZ =
       (cos(uTime * (speed * 0.76) - aAlong * 4.4 + aStrand * 8.4) * 0.75 +
        cos(uTime * (speed * 1.35) - aAlong * 8.1 + aStrand * 4.9) * 0.25) *
-      0.095 *
+      (0.095 + uSpeak * uVisualEnergy * 0.055) *
       tail;
 
     p.z += uListen * (0.36 + uVisualEnergy * 0.24) * tail;
@@ -445,8 +448,8 @@ export const P4_STREAM_VERT = /* glsl */ `
     p.x += swayZ * 0.68;
 
     float photonFreq = 11.5 + aIsAmber * 3.2;
-    float photonSpeed = 2.3 + uThink * 3.8 + uSpeak * (1.8 + uVisualEnergy * 3.4);
-    vPulse = pow(smoothstep(0.46, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 16.0)), 1.5);
+    float photonSpeed = 2.3 + uThink * 3.8 + uSpeak * (2.1 + uVisualEnergy * 3.8);
+    vPulse = pow(max(smoothstep(0.46, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 16.0)), 0.0001), 1.5);
 
     vAlong = aAlong;
     vStrand = aStrand;
@@ -602,7 +605,7 @@ export const P4_HOLLOW_VEIL_FRAG = /* glsl */ `
   varying float vZ;
 
   void main() {
-    float fresnel = pow(1.0 - abs(dot(vNormal, vView)), 3.4);
+    float fresnel = pow(max(1.0 - abs(dot(vNormal, vView)), 0.0001), 3.4);
     float front = smoothstep(-0.35, 0.72, vZ);
     vec3 rimCyan = vec3(0.04, 0.68, 0.98);
     vec3 rimCoral = vec3(0.92, 0.38, 0.44);

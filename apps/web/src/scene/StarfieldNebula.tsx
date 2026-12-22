@@ -16,7 +16,6 @@ const NEBULA_VERT = /* glsl */ `
  * positioned behind the 3D wireframe head (matching verified live Recurziv contrast).
  */
 const NEBULA_FRAG = /* glsl */ `
-  precision mediump float;
   varying vec2 vUv;
 
   uniform float uTime;
@@ -108,7 +107,6 @@ const STAR_VERT = /* glsl */ `
 `;
 
 const STAR_FRAG = /* glsl */ `
-  precision mediump float;
   varying vec3 vColor;
   varying float vAlpha;
 
