@@ -91,7 +91,7 @@ export function NeuralAuraStateField() {
   const cortexGlowRef = useRef<THREE.Sprite>(null);
 
   const rings = useMemo(() => {
-    const radii = [1.34, 1.62, 1.92];
+    const radii = [1.46, 1.74, 2.02];
     const segs = 144;
     return radii.map((radius, idx) => {
       const geo = new THREE.BufferGeometry();
@@ -101,7 +101,7 @@ export function NeuralAuraStateField() {
         const a = (i / segs) * Math.PI * 2;
         pos[i * 3] = Math.cos(a) * radius;
         pos[i * 3 + 1] = Math.sin(a) * radius * 1.05;
-        pos[i * 3 + 2] = 0;
+        pos[i * 3 + 2] = -0.52 - idx * 0.14;
         angles[i] = a;
       }
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -241,34 +241,34 @@ export function NeuralAuraStateField() {
       u.uError.value = error;
       u.uVisualEnergy.value = visualEnergy;
 
-      const idleBase = idx === 0 ? 0.06 : 0.02;
+      const idleBase = idx === 0 ? 0.035 : 0.012;
       const activeBoost =
-        listen * (0.44 - idx * 0.08) +
-        think * (0.42 - idx * 0.06) +
-        speak * (0.50 - idx * 0.09) +
-        error * (0.42 - idx * 0.08);
-      u.uOpacity.value = Math.min(0.68, idleBase + activeBoost);
+        listen * (0.28 - idx * 0.06) +
+        think * (0.28 - idx * 0.05) +
+        speak * (0.28 - idx * 0.06) +
+        error * (0.28 - idx * 0.06);
+      u.uOpacity.value = Math.min(0.34, idleBase + activeBoost);
 
-      const spin = reducedMotion ? 0 : 0.10 + think * 0.44 + listen * 0.16;
-      r.line.rotation.x = 0.28 + idx * 0.36 + Math.sin(t * 0.34 + idx) * (0.12 + think * 0.24);
-      r.line.rotation.y = -0.24 + idx * 0.40 + t * spin * (idx % 2 === 0 ? 1 : -1);
-      r.line.rotation.z = t * (reducedMotion ? 0 : 0.05 + think * 0.22) * (idx === 1 ? -1 : 1);
+      // Keep acoustic rings gently framing the face from behind (never cutting diagonally across eyes/lips!)
+      r.line.rotation.x = 0.08 + idx * 0.10 + (reducedMotion ? 0 : Math.sin(t * 0.28 + idx) * (0.06 + think * 0.10));
+      r.line.rotation.y = -0.10 + idx * 0.14 + (reducedMotion ? 0 : Math.sin(t * 0.24 + idx) * 0.14);
+      r.line.rotation.z = t * (reducedMotion ? 0 : 0.04 + think * 0.18) * (idx === 1 ? -1 : 1);
     });
 
     if (raysRef.current) {
-      rays.mat.opacity = listen * 0.38 + think * 0.14;
+      rays.mat.opacity = listen * 0.28 + think * 0.12;
       const scale = 1.0 - listen * (0.14 + 0.05 * Math.sin(t * 3.3));
       raysRef.current.scale.setScalar(scale);
       raysRef.current.rotation.z = reducedMotion ? 0 : t * (0.07 + listen * 0.20);
     }
 
-    // Restrained frontal-cortex cognitive halo: whisper in IDLE, radiant golden-amber burst in THINKING!
+    // Keep forehead clean in IDLE/SPEAKING; gentle subtle halo strictly during THINKING!
     if (cortexGlowRef.current) {
       const pulse = reducedMotion ? 1.0 : 0.90 + 0.10 * Math.sin(t * (1.8 + think * 3.8));
-      const baseOp = 0.16 + think * 0.34 + speak * 0.10 - listen * 0.08;
-      cortexSpriteMat.mat.opacity = Math.max(0.05, baseOp) * pulse;
-      cortexSpriteMat.mat.color.set(error > 0.5 ? '#fb7185' : listen > 0.5 ? '#38bdf8' : '#ffd075');
-      const sc = (0.76 + think * 0.34) * pulse;
+      const baseOp = think * 0.24;
+      cortexSpriteMat.mat.opacity = baseOp * pulse;
+      cortexSpriteMat.mat.color.set(error > 0.5 ? '#fb7185' : listen > 0.5 ? '#38bdf8' : '#a78bfa');
+      const sc = (0.72 + think * 0.30) * pulse;
       cortexGlowRef.current.scale.set(sc, sc, 1);
     }
 

@@ -11,6 +11,7 @@ import { PrototypeNeuralAura } from './avatar/neural-aura/PrototypeNeuralAura';
 import { NeuralAuraCanvas2DFallback } from './avatar/neural-aura/NeuralAuraCanvas2DFallback';
 import {
   preloadNeuralAuraData,
+  preloadNeuralAuraLineArt,
   preloadNeuralAuraSpeechMorphs,
 } from './avatar/neural-aura/useNeuralAuraData';
 import { useExperienceStore } from '../store/useExperienceStore';
@@ -123,6 +124,9 @@ export function RecurzivStageCanvas() {
   }, [useWebGL, contextLost, setRendererMode]);
 
   useEffect(() => {
+    preloadNeuralAuraLineArt().catch(() => {
+      // Handled with automatic retries inside hook
+    });
     preloadNeuralAuraData().catch(() => {
       // Handled with automatic retries inside hook
     });
