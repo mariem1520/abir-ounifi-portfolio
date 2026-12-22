@@ -27,7 +27,7 @@ interface ConversationThreadProps {
 
 function formatProviderLabel(provider?: string, fallback?: boolean): string {
   if (!provider || provider === 'local_verified') {
-    return fallback ? 'local verified (fallback)' : 'local verified';
+    return fallback ? 'verified knowledge (fallback)' : 'verified knowledge';
   }
   return provider.replace('_', ' ');
 }
@@ -103,7 +103,7 @@ export function ConversationThread({
     }
     return (
       <span className="rz-mono inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-400/[0.06] px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] text-cyan-300/85 uppercase">
-        {backendHealth?.online ? backendHealth.aiProvider.replace('_', ' ') : 'api ready'}
+        {backendHealth?.online ? formatProviderLabel(backendHealth.aiProvider, backendHealth.aiFallback) : 'api ready'}
       </span>
     );
   };

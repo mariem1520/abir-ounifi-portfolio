@@ -290,9 +290,13 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
             {/* Live AI & Voice Pipeline Readout */}
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-white/[0.06] bg-[#030b1a]/75 px-3 py-2">
               <div>
-                <p className="rz-mono text-[8.5px] tracking-[0.14em] text-slate-500 uppercase">ai backend</p>
+                <p className="rz-mono text-[8.5px] tracking-[0.14em] text-slate-500 uppercase">ai engine</p>
                 <p className="rz-mono mt-0.5 truncate text-[10px] text-cyan-200 uppercase">
-                  {backendHealth?.online ? backendHealth.aiProvider.replace('_', ' ') : 'connecting'}
+                  {backendHealth?.online
+                    ? backendHealth.aiProvider === 'local_verified'
+                      ? 'verified knowledge'
+                      : backendHealth.aiProvider.replace('_', ' ')
+                    : 'connecting'}
                 </p>
               </div>
               <div>

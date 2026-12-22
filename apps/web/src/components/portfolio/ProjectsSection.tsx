@@ -33,7 +33,10 @@ function artifactBadgeClass(status: VerifiedProjectItem['artifactStatus']): stri
   switch (status) {
     case 'Source Code':
       return 'border-cyan-400/45 bg-cyan-400/10 text-cyan-200';
+    case 'Poster & Benchmarks':
+      return 'border-emerald-300/45 bg-emerald-400/10 text-emerald-100';
     case 'Prototype & Report':
+    case 'Architecture & Report':
       return 'border-amber-300/45 bg-amber-400/10 text-amber-100';
     case 'Report & Documentation':
       return 'border-violet-400/45 bg-violet-500/10 text-violet-200';
@@ -120,13 +123,17 @@ export function ProjectsSection({
           </p>
         </div>
 
-        {/* Verified Hardware / Experimental Photo (when present in public GitHub repo) */}
+        {/* Verified Hardware / Experimental Photo or Research Deliverable */}
         {selectedProject.imageUrl && (
           <figure className="overflow-hidden rounded-2xl border border-cyan-400/22 bg-[#030b1a]">
             <img
               src={selectedProject.imageUrl}
               alt={selectedProject.imageCaption || selectedProject.title}
-              className="max-h-[260px] w-full object-cover object-center"
+              className={
+                selectedProject.imageFit === 'contain'
+                  ? 'max-h-[380px] w-full bg-[#061124] object-contain object-center p-2'
+                  : 'max-h-[280px] w-full object-cover object-center'
+              }
               loading="lazy"
             />
             {selectedProject.imageCaption && (

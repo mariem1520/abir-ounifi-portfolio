@@ -1,10 +1,13 @@
 import base64
-from fastapi import APIRouter, HTTPException
+import logging
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from app.core.rate_limit import enforce_rate_limit
 from app.tts.registry import synthesize_with_fallback
 
+logger = logging.getLogger("abir.tts.route")
 router = APIRouter(prefix="/api", tags=["voice"])
 
 
@@ -14,18 +17,20 @@ class TTSRequest(BaseModel):
 
 
 @router.post("/tts")
-async def synthesize_speech(payload: TTSRequest):
+async def synthesize_speech(payload: TTSRequest, request: Request):
     """Preserved raw audio binary endpoint for backward compatibility."""
+    enforce_rate_limit(request, bucket="tts")
     cleaned = payload.text.strip()
     if not cleaned:
         raise HTTPException(status_code=400, detail="Text must not be empty.")
 
     try:
-        result = await synthesize_with_fallback(cleaned, payload.voice)
+        result, cache_hit = await synthesize_with_fallback(cleaned, payload.voice)
     except Exception as exc:
+        logger.warning("TTS binary synthesis unavailable: %s", exc.__class__.__name__)
         raise HTTPException(
             status_code=503,
-            detail=f"Female voice TTS service unavailable: {exc}",
+            detail="Female voice synthesis service is temporarily unavailable.",
         ) from exc
 
     return Response(
@@ -36,29 +41,30 @@ async def synthesize_speech(payload: TTSRequest):
             "X-TTS-Provider": result.provider_id,
             "X-TTS-Voice": result.voice_name,
             "X-TTS-Timing-Mode": result.timing_mode,
-            "Access-Control-Expose-Headers": "X-TTS-Provider, X-TTS-Voice, X-TTS-Timing-Mode",
+            "X-TTS-Cache": "HIT" if cache_hit else "MISS",
         },
     )
 
 
 @router.post("/tts-timed")
-async def synthesize_timed_speech(payload: TTSRequest):
+async def synthesize_timed_speech(payload: TTSRequest, request: Request):
     """
     Returns synthesized female voice audio (base64) alongside real millisecond viseme timing
     derived directly from TTS WordBoundary events (`timing_mode: "word-viseme"`), or
-    honestly reports `timing_mode: "none"` with `visemes: []` when the active provider
-    does not emit timing metadata (triggering Web Audio spectral fallback on the client).
+    honestly reports `timing_mode: "none"` with `visemes: []` when timing metadata is unavailable.
     """
+    enforce_rate_limit(request, bucket="tts")
     cleaned = payload.text.strip()
     if not cleaned:
         raise HTTPException(status_code=400, detail="Text must not be empty.")
 
     try:
-        result = await synthesize_with_fallback(cleaned, payload.voice)
+        result, cache_hit = await synthesize_with_fallback(cleaned, payload.voice)
     except Exception as exc:
+        logger.warning("Timed TTS synthesis unavailable: %s", exc.__class__.__name__)
         raise HTTPException(
             status_code=503,
-            detail=f"Female voice TTS service unavailable: {exc}",
+            detail="Female voice synthesis service is temporarily unavailable.",
         ) from exc
 
     return {
@@ -68,4 +74,5 @@ async def synthesize_timed_speech(payload: TTSRequest):
         "voice": result.voice_name,
         "timing_mode": result.timing_mode,
         "visemes": result.visemes,
+        "cache": "hit" if cache_hit else "miss",
     }

@@ -34,11 +34,17 @@ export interface VerifiedProjectItem {
   featured: boolean;
   period: string;
   collaboration: string;
-  artifactStatus: 'Source Code' | 'Prototype & Report' | 'Report & Documentation' | 'README Summary';
+  artifactStatus:
+    | 'Source Code'
+    | 'Poster & Benchmarks'
+    | 'Prototype & Report'
+    | 'Architecture & Report'
+    | 'Report & Documentation';
   artifactNote: string;
   repoUrl: string;
   imageUrl?: string;
   imageCaption?: string;
+  imageFit?: 'cover' | 'contain';
   overview: string;
   objectives: readonly string[];
   architecture: readonly string[];
@@ -53,30 +59,49 @@ export interface VerifiedSkillGroup {
   title: string;
   pillarTag: string;
   verifiedItems: readonly string[];
-  pendingNote: string;
 }
 
 export interface VerifiedExperienceEntry {
   id: string;
-  verified: boolean;
   role: string;
   organization: string;
   location: string;
   period: string;
+  badge: string;
   summary: string;
   highlights: readonly string[];
   linkedProjectId?: string;
 }
 
+export interface VerifiedCertificationItem {
+  id: string;
+  title: string;
+  issuer: string;
+  period: string;
+  category: 'Medical Imaging' | 'AI & Data Science' | 'Regulatory & Clinical' | 'IoT & Software';
+  credentialNote?: string;
+}
+
+export interface VerifiedClubItem {
+  name: string;
+  role: string;
+  period: string;
+}
+
+export interface VerifiedActivityGroup {
+  title: string;
+  items: readonly string[];
+}
+
 export const PORTFOLIO_NAV_ITEMS: readonly PortfolioNavMeta[] = [
   { id: 'home', index: '01', label: 'Home / Hero', shortLabel: 'Home', tagline: 'Overview & P4 Neural Aura AI' },
-  { id: 'about', index: '02', label: 'About', shortLabel: 'About', tagline: 'Biomedical profile & PFE objective' },
-  { id: 'education', index: '03', label: 'Education', shortLabel: 'Education', tagline: 'INTeK · Université de Jendouba' },
-  { id: 'skills', index: '04', label: 'Technical Skills', shortLabel: 'Skills', tagline: 'AI/ML, imaging, signals & embedded' },
-  { id: 'projects', index: '05', label: 'Projects', shortLabel: 'Projects', tagline: '10 verified GitHub repositories' },
-  { id: 'experience', index: '06', label: 'Experience', shortLabel: 'Experience', tagline: 'Clinical ICU & engineering internships' },
-  { id: 'achievements', index: '07', label: 'Achievements & Certifications', shortLabel: 'Achievements', tagline: 'Honors, awards & certifications' },
-  { id: 'contact', index: '08', label: 'Contact', shortLabel: 'Contact', tagline: 'GitHub, LinkedIn & internship inquiries' },
+  { id: 'about', index: '02', label: 'About', shortLabel: 'About', tagline: 'Biomedical profile, languages & PFE goal' },
+  { id: 'education', index: '03', label: 'Education', shortLabel: 'Education', tagline: 'INTeK · National Engineering Degree' },
+  { id: 'skills', index: '04', label: 'Technical Skills', shortLabel: 'Skills', tagline: 'Imaging, AI/ML, signals & embedded' },
+  { id: 'projects', index: '05', label: 'Projects', shortLabel: 'Projects', tagline: '10 verified biomedical repositories' },
+  { id: 'experience', index: '06', label: 'Experience', shortLabel: 'Experience', tagline: 'MICU & hospital clinical internships' },
+  { id: 'achievements', index: '07', label: 'Achievements & Certifications', shortLabel: 'Achievements', tagline: '11 certifications, conferences & clubs' },
+  { id: 'contact', index: '08', label: 'Contact', shortLabel: 'Contact', tagline: 'Email, CV PDF, GitHub & LinkedIn' },
 ] as const;
 
 export const ABIR_VERIFIED_PROFILE = {
@@ -84,91 +109,130 @@ export const ABIR_VERIFIED_PROFILE = {
   firstName: 'Abir',
   pronouns: 'she/her',
   headline: 'Final-Year Biomedical Engineering Student',
-  focusSummary: 'AI/ML · Medical Imaging · Biomedical Signal Processing · Embedded Systems',
-  institution: 'Institut National des Technologies et des Sciences du Kef (INTeK)',
-  university: 'Université de Jendouba',
-  location: 'Tunisia',
+  subHeadline:
+    'Biomedical Instrumentation · Medical Equipment · Embedded Systems · Medical Image Processing · Computer Vision',
+  focusSummary: 'Medical AI · Computer Vision · Biomedical Signals · Embedded Systems',
+  institution: 'National Institute of Technologies and Sciences of El Kef (INTeK)',
+  university: 'University of Jendouba',
+  degreeTitle: 'National Engineering Degree in Biomedical Engineering',
+  educationPeriod: 'Sept. 2022 – Present',
+  location: 'Le Kef, Tunisia',
+  bio:
+    'Final-year Biomedical Engineering student at the National Institute of Technologies and Sciences of El Kef (INTeK), University of Jendouba. Developed hands-on skills across biomedical instrumentation, medical equipment, physiological signal acquisition and processing, medical imaging, embedded systems, and applied medical AI.',
   internshipObjective:
-    'Seeking an international PFE (End-of-Studies) internship with research laboratories, biomedical engineering teams, and healthcare technology organizations.',
+    'Seeking a six-month Final Year Project (PFE) internship starting in February 2027 to contribute to research laboratories, biomedical engineering teams, and healthcare technology organizations.',
+  availabilityWindow: '6-month PFE internship · Starting February 2027',
+  email: 'ounifi.abir@intek.u-jendouba.tn',
+  phone: '+216 92 825 280',
+  phoneHref: 'tel:+21692825280',
   githubUrl: 'https://github.com/abirounifi',
   githubHandle: '@abirounifi',
   publicRepoCount: 10,
-  // Supplied LinkedIn URL kept intact per instructions; discrepancy with GitHub blog slug explicitly flagged below
-  linkedinUrl: 'https://www.linkedin.com/in/abir-ounifi-403a44253',
-  githubDisplayedLinkedin: 'https://www.linkedin.com/in/ounifi-abir-403a44253',
-  linkedinDiscrepancyNote:
-    'Pending confirmation: supplied URL uses /in/abir-ounifi-403a44253 while GitHub profile lists www.linkedin.com/in/ounifi-abir-403a44253.',
-  pendingFields: {
-    extendedBio: '[PENDING] Extended personal narrative, research motivation, and career vision.',
-    availabilityWindow: '[PENDING] Confirmed PFE internship start date and duration.',
-    languages: '[PENDING] Verified spoken languages and proficiency levels (e.g., English, French, Arabic).',
-    degreeExactTitle: '[PENDING] Official diploma title, start year, expected graduation date, and coursework transcript.',
-    email: '[PENDING] Direct verified email address for international recruiters and lab supervisors.',
-    cvPdf: '[PENDING] Finalized downloadable international CV / Resume PDF.',
-    orcid: '[PENDING] Optional ORCID / Google Scholar profile link.',
-  },
+  // Resolved directly via Abir's supplied CV PDF embedded URI + GitHub profile + Dec 21 GitHub profile README
+  linkedinUrl: 'https://www.linkedin.com/in/ounifi-abir-403a44253',
+  linkedinDisplay: '/in/ounifi-abir-403a44253',
+  cvUrl: '/cv/Abir-Ounifi-CV.pdf',
+  cvFileName: 'Abir-Ounifi-CV.pdf',
+  languages: [
+    { name: 'Arabic', level: 'Native' },
+    { name: 'French', level: 'Good proficiency' },
+    { name: 'English', level: 'B2' },
+  ] as const,
+  personalSkills: ['Leadership', 'Teamwork', 'Stress management', 'Time management'] as const,
 } as const;
 
 export const ABIR_SKILL_GROUPS: readonly VerifiedSkillGroup[] = [
   {
-    id: 'ai-ml-imaging',
-    title: 'AI / ML & Medical Imaging',
-    pillarTag: 'DEEP LEARNING · COMPUTER VISION',
+    id: 'medical-imaging-cv',
+    title: 'Medical Imaging & Computer Vision',
+    pillarTag: 'SEGMENTATION · ENHANCEMENT · CV',
     verifiedItems: [
-      'Python (3.11)',
+      'Medical image preprocessing & enhancement',
+      'Image filtering & speckle denoising',
+      'Semantic segmentation',
+      'Image quality assessment (PSNR, SSIM, CNR)',
+      'OpenCV',
+      'NumPy',
+      'Matplotlib',
+      'scikit-image',
+      'YOLOv11',
+      'MediaPipe FaceMesh',
+    ],
+  },
+  {
+    id: 'dl-ml',
+    title: 'Deep Learning & Machine Learning',
+    pillarTag: 'PYTORCH · XGBOOST · ARCHITECTURES',
+    verifiedItems: [
+      'PyTorch & Torchvision',
+      'CNN, Encoder-Decoder, Transformer, LWANet & DeepLabV3+',
+      'Model training, fine-tuning & temporal consistency',
+      'Performance evaluation (Dice, mIoU, F1, Sensitivity)',
+      'Scikit-learn',
       'XGBoost',
       'Support Vector Machines (SVM)',
-      'YOLOv11',
-      'OpenCV',
-      'scikit-image',
-      'MediaPipe FaceMesh',
+      'Fuzzy logic & genetic algorithms',
       'LangChain & Groq API (LLaMA 3.3)',
-      'PSNR / SSIM / CNR Image Evaluation',
-      'Encoder-Decoder / CNN / LSTM / Transformer Exploration',
     ],
-    pendingNote: '[PENDING] Additional deep-learning frameworks (e.g., PyTorch/TensorFlow proficiency levels) awaiting verification.',
   },
   {
     id: 'signal-processing',
     title: 'Biomedical Signal Processing & Clinical Data',
-    pillarTag: 'BIOSIGNALS · PHYSIOLOGICAL DATA',
+    pillarTag: 'EOG · PPG · ICU TELEMETRY',
     verifiedItems: [
-      'Electrooculography (EOG) Signal Acquisition',
-      'Ag/AgCl Electrodes & AD620AN Instrumentation Amplification',
-      'Analog Conditioning & Digital Filtering',
-      'PhysioNet Clinical Time-Series Preparation',
-      'EDAN Multiparameter Monitor Ethernet Acquisition',
-      'Heart Rate & SpO₂ Optical Biosensing (MAX30102)',
+      'Signal filtering & preprocessing',
+      'Noise reduction & feature extraction',
+      'Statistical analysis',
+      'EOG acquisition (Ag/AgCl, AD620AN, AD8232)',
+      'Optical HR & SpO₂ biosensing (MAX30102)',
+      'PhysioNet 2019 clinical time-series',
+      'EDAN multiparameter monitor Ethernet acquisition',
     ],
-    pendingNote: '[PENDING] Additional biosignal modalities (e.g., ECG/EEG coursework labs) awaiting verification.',
   },
   {
     id: 'embedded-systems',
     title: 'Embedded Systems & Medical Prototyping',
-    pillarTag: 'STM32 · RASPBERRY PI · ARDUINO',
+    pillarTag: 'STM32 · JETSON · RPI 5 · ARDUINO',
     verifiedItems: [
-      'STM32F429I-DISC1 (STM32CubeMX, STM32CubeIDE, Embedded C)',
-      'USB Human Interface Device (HID)',
-      'Raspberry Pi 5 & Raspberry Pi Camera',
-      'NVIDIA Jetson Nano (Edge Medical AI Target)',
-      'Arduino UNO & Embedded C/C++',
-      'I²C, UART, Bluetooth HC-05, HC-SR04 Ultrasonic, ADXL345 Accelerometer',
+      'STM32 (STM32F429I-DISC1, CubeMX, CubeIDE, CubeMonitor, ADC/DMA, USB HID)',
+      'NVIDIA Jetson Nano',
+      'Raspberry Pi 5 & Pi Camera',
+      'Arduino Uno / Uno R4',
+      'I²C, UART, Bluetooth HC-05, HC-SR04 Ultrasonic, ADXL345',
+      'IoT & Wireless Telemetry',
     ],
-    pendingNote: '[PENDING] PCB design / CAD tools (e.g., KiCad, SolidWorks) awaiting verification.',
   },
   {
-    id: 'software-clinical',
-    title: 'Scientific Computing, Apps & Clinical Engineering',
-    pillarTag: 'MATLAB · WEB · CLINICAL TOOLS',
+    id: 'programming-computing',
+    title: 'Programming, Frameworks & Deployment',
+    pillarTag: 'PYTHON · C/C++ · MATLAB · EDGE',
     verifiedItems: [
+      'Python',
+      'C / C++',
       'MATLAB & MATLAB App Designer',
-      'NumPy, Matplotlib, Pillow (PIL), Tkinter',
+      'JavaScript, HTML5, CSS3',
       'Streamlit',
-      'HTML5, CSS3, JavaScript',
-      'Hospital Preventive Maintenance Workflows & Risk Heuristics',
-      'Git & GitHub Documentation',
+      'Django',
+      'SQLite',
+      'Linux',
+      'Git & GitHub',
+      'ONNX',
+      'TensorRT',
     ],
-    pendingNote: '[PENDING] Clinical regulatory standards (ISO 13485 / IEC 62304) and additional certifications awaiting verification.',
+  },
+  {
+    id: 'simulation-automation-clinical',
+    title: 'Simulation, Automation & Clinical Standards',
+    pillarTag: 'CIRCUIT SIM · ISO 13485 / 14971',
+    verifiedItems: [
+      'Multisim',
+      'ISIS (Proteus)',
+      'PSIM',
+      'ModelSim',
+      'TIA Portal',
+      'ISO 13485 & ISO 14971 (SkillMed Training)',
+      'Hospital Preventive Maintenance & Hemodialysis Equipment Exposure',
+    ],
   },
 ];
 
@@ -177,71 +241,201 @@ export const ABIR_VERIFIED_PROJECTS: readonly VerifiedProjectItem[] = [
     id: 'sepsis-defender',
     repoName: 'Sepsis-early-detection',
     title: 'SepsisDefender — Early Sepsis Detection',
-    subtitle: 'ICU clinical monitoring prototype combining EDAN patient-monitor Ethernet acquisition with XGBoost risk estimation',
+    subtitle:
+      'ICU clinical monitoring prototype combining EDAN patient-monitor Ethernet acquisition with XGBoost early sepsis risk estimation',
     category: 'ai-ml',
     domainTags: ['AI / ML', 'ICU Clinical Data', 'Signal Acquisition'],
     featured: true,
-    period: 'June–July 2026',
-    collaboration: 'Hospital Summer Internship · Abir Ounifi (MICU, M’hamed Bourguiba Regional Hospital, Kef)',
+    period: 'June–August 2026',
+    collaboration:
+      'MICU Hospital Internship · Abir Ounifi (M’hamed Bourguiba Regional Hospital, Le Kef)',
     artifactStatus: 'Source Code',
-    artifactNote: 'Full Python codebase (7 modules, ~80 KB) + verified hardware setup photo in repository.',
+    artifactNote:
+      'Full Python codebase (7 modules) + original EDAN Demo-mode hospital bench setup photograph mirrored locally. (CV lists internship as June–August 2026; GitHub README notes June–July 2026.)',
     repoUrl: 'https://github.com/abirounifi/Sepsis-early-detection',
-    imageUrl: 'https://raw.githubusercontent.com/abirounifi/Sepsis-early-detection/main/image/mywork.png',
-    imageCaption: 'Physical Ethernet connection between the EDAN multiparameter patient monitor and SepsisDefender.',
+    imageUrl: '/images/projects/sepsis-defender.jpg',
+    imageCaption:
+      'Original hospital MICU bench setup showing the EDAN multiparameter monitor (Demo mode) interfaced over Ethernet with the SepsisDefender interface.',
+    imageFit: 'cover',
     overview:
-      'Developed during a summer biomedical engineering internship in the Medical Intensive Care Unit of M’hamed Bourguiba Regional Hospital (Kef, Tunisia). SepsisDefender acquires physiological measurements from an EDAN multiparameter monitor over Ethernet, prepares clinical time-series features, and runs an XGBoost classifier trained on the PhysioNet/Computing in Cardiology Challenge 2019 dataset to display live parameters and early sepsis risk alerts.',
+      'Developed during a Biomedical Engineering internship in the Medical Intensive Care Unit of M’hamed Bourguiba Regional Hospital (Le Kef, Tunisia). SepsisDefender acquires physiological parameters from an EDAN multiparameter monitor via Ethernet, performs clinical time-series preprocessing and feature analysis, and runs an XGBoost classifier trained on the PhysioNet/CinC Challenge 2019 dataset with an interactive risk visualization interface.',
     objectives: [
-      'Acquire physiological parameters from an EDAN multiparameter patient monitor over Ethernet.',
-      'Preprocess clinical time-series records for supervised sepsis risk estimation.',
-      'Train and evaluate an XGBoost classifier on PhysioNet/CinC Challenge 2019 data.',
-      'Display patient measurements, estimated risk, and early warnings in a monitoring interface.',
+      'Acquire real-time physiological measurements from an EDAN patient monitor over Ethernet communication.',
+      'Preprocess clinical and physiological time-series records from PhysioNet 2019 for supervised risk estimation.',
+      'Train and evaluate an XGBoost model for early sepsis warning.',
+      'Provide an interactive visualization interface for live risk monitoring and alerting.',
     ],
     architecture: [
-      'Ethernet acquisition script (`get-data-from-edan.py`) interfacing with the EDAN patient monitor.',
-      'Dataset preparation and splitting pipeline (`prepare_data.py`, `split_dataset.py`).',
-      'XGBoost training and evaluation modules (`XGboost_model.py`, `model_test.py`, `septic_choc.py`).',
-      'Monitoring and alert interface (`SepsisDefender.py`).',
+      'Ethernet patient-monitor acquisition (`get-data-from-edan.py`) interfacing with the EDAN multiparameter monitor.',
+      'Clinical dataset preprocessing and splitting (`prepare_data.py`, `split_dataset.py`).',
+      'XGBoost training and evaluation pipeline (`XGboost_model.py`, `model_test.py`, `septic_choc.py`).',
+      'Interactive risk-monitoring dashboard (`SepsisDefender.py` / Streamlit workflow).',
     ],
-    technologies: ['Python', 'XGBoost', 'PhysioNet 2019 Dataset', 'EDAN Patient Monitor', 'Ethernet Communication'],
+    technologies: [
+      'Python',
+      'XGBoost',
+      'Streamlit',
+      'PhysioNet 2019 Dataset',
+      'EDAN Patient Monitor',
+      'Ethernet Communication',
+    ],
     verifiedResults: [
-      'Decision threshold evaluated at 0.3854.',
-      'Detected 96.1% of septic patients in evaluation (strong early-detection sensitivity).',
-      'Reported a 69.1% false-alarm rate per patient, transparently identifying threshold and local-data optimization needs.',
+      'Evaluated at decision threshold 0.3854 on PhysioNet 2019 validation records.',
+      'Detected 96.1% of septic patients in evaluation (high early-warning sensitivity).',
+      'Transparently reported a 69.1% false-alarm rate per patient, highlighting the need for threshold tuning and local clinical cohort validation.',
     ],
     limitations:
-      'Missing values and varying measurement frequencies in the training dataset, high false-alarm rate (69.1%), and need for validation on local hospital cohorts.',
-    disclaimer: 'Educational and research prototype — not a certified medical device and not for clinical diagnosis.',
+      'Missing values and varying measurement frequencies in training data, high false-alarm rate (69.1%), and requirement for prospective validation on local hospital cohorts.',
+    disclaimer:
+      'Educational and research prototype — not a certified medical device and not intended for clinical diagnosis.',
+  },
+  {
+    id: 'surgical-jetson',
+    repoName: 'Surgical-Instrument-Segmentation-with-Jetson-Nano',
+    title: 'Surgical Instrument Segmentation (Jetson Nano)',
+    subtitle:
+      'Comparative study of lightweight deep learning segmentation architectures on EndoVis 2018 endoscopic video targeting NVIDIA Jetson Nano',
+    category: 'medical-imaging',
+    domainTags: ['Medical Imaging', 'Edge AI', 'PyTorch', 'Jetson Nano'],
+    featured: true,
+    period: '2026–2027 (GBM3)',
+    collaboration:
+      'GBM3 Semester Project (INTeK) · Abir Ounifi, Farah Zouari, Farah Maghraoui, Sirine Melki · Sup.: Dr. Anouar Ben Khalifa',
+    artifactStatus: 'Poster & Benchmarks',
+    artifactNote:
+      'Includes the full English INTeK academic research poster (mirrored locally) and EndoVis 2018 experimental benchmark table; model training code is not yet uploaded to the public repo.',
+    repoUrl: 'https://github.com/abirounifi/Surgical-Instrument-Segmentation-with-Jetson-Nano',
+    imageUrl: '/images/projects/jetson-segmentation-poster.jpg',
+    imageCaption:
+      'Official INTeK GBM3 English research poster detailing the EndoVis 2018 surgical instrument segmentation benchmarks and Jetson Nano embedded pipeline.',
+    imageFit: 'contain',
+    overview:
+      'Final-year (GBM3) biomedical engineering team study investigating lightweight semantic segmentation architectures for endoscopic surgical instruments on the EndoVis 2018 Robotic Scene Segmentation Challenge, emphasizing temporal mask consistency across consecutive video frames and deployment preparation for NVIDIA Jetson Nano.',
+    objectives: [
+      'Compare lightweight semantic segmentation architectures (LWANet, DeepLabV3+MobileNetV3, ShuffleNetV2–SegFormer–ConvGRU, and U-Net–ConvLSTM per CV & poster workflow).',
+      'Prevent video data leakage via sequential dataset splitting alongside preprocessing and augmentation.',
+      'Evaluate mask quality using Dice Score, mIoU, pixel accuracy, and inter-frame temporal stability.',
+      'Design an embedded video inference pipeline targeting NVIDIA Jetson Nano.',
+    ],
+    architecture: [
+      'Endoscopic video acquisition and frame preprocessing / augmentation on EndoVis 2018.',
+      'Comparative PyTorch evaluation across LWANet (MobileNetV2 + attention blocks), DeepLabV3+MobileNetV3, ShuffleNetV2–SegFormer–ConvGRU, and U-Net–ConvLSTM.',
+      '3-level temporal stabilization (ConvGRU propagation, clip temporal loss, EMA & optical-flow post-processing).',
+      'Embedded video processing pipeline prepared for NVIDIA Jetson Nano (ONNX / TensorRT optimization target).',
+    ],
+    technologies: [
+      'Python',
+      'PyTorch',
+      'OpenCV',
+      'LWANet',
+      'DeepLabV3+ / MobileNetV3',
+      'ShuffleNetV2 / SegFormer / ConvGRU',
+      'EndoVis 2018',
+      'NVIDIA Jetson Nano',
+    ],
+    verifiedResults: [
+      'LWANet achieved 95.12% Dice and 90.69% IoU / mIoU in reported project experiments.',
+      'ShuffleNetV2 + SegFormer + ConvGRU achieved 85.72% Dice and 75.00% IoU / mIoU with temporal stabilization.',
+      'DeepLabV3+ MobileNetV3 obtained 42.37% Dice and 35.44% IoU / mIoU in baseline comparison.',
+    ],
+    limitations:
+      'README notes direct comparison across models requires identical evaluation conditions; full on-device Jetson Nano FPS/latency benchmarking remains ongoing work.',
+    disclaimer: 'Academic biomedical computer-vision research project (INTeK GBM3, 2026–2027).',
+  },
+  {
+    id: 'suture-ai',
+    repoName: 'SutureAI-Wound-Detection-and-Planning',
+    title: 'SutureAI — Wound Detection & Suture Planning',
+    subtitle:
+      'Seven-architecture PyTorch wound classification benchmark paired with skeletonization-based geometric suture entry/exit planning',
+    category: 'medical-imaging',
+    domainTags: ['Medical Imaging', 'PyTorch', 'Deep Learning'],
+    featured: true,
+    period: 'Dec 2026',
+    collaboration: 'Biomedical AI Project · Abir Ounifi',
+    artifactStatus: 'Source Code',
+    artifactNote:
+      'Complete 3.7 MB PyTorch / Google Colab Jupyter Notebook (`SutureAI_Wound_Detection.ipynb`), detailed README, and 7 experimental figures (dashboard mirrored locally).',
+    repoUrl: 'https://github.com/abirounifi/SutureAI-Wound-Detection-and-Planning',
+    imageUrl: '/images/projects/suture-ai-dashboard.jpg',
+    imageCaption:
+      'SutureAI evaluation dashboard comparing 7 PyTorch deep learning architectures and highlighting the selected Encoder-Decoder model.',
+    imageFit: 'cover',
+    overview:
+      'End-to-end PyTorch and OpenCV research prototype combining automated wound detection with classical geometric image processing for suture point planning. Trains and compares seven neural network architectures on a synthetically generated wound dataset (2,200 images split 1,500/300/400) before applying sliding-window segmentation, skeletonization, and perpendicular entry/exit point calculation.',
+    objectives: [
+      'Programmatically generate synthetic wound datasets (linear, curved, V-shaped, Y-shaped incisions) with illumination, noise, and 15% label-noise challenges.',
+      'Implement and benchmark 7 PyTorch architectures (CNN, LSTM, BiLSTM, GRU, BiGRU, Encoder-Decoder, Transformer) on 32×32 patches.',
+      'Reconstruct wound masks via sliding-window inference (stride 8 px, threshold 0.60) and extract central branches via skeletonization.',
+      'Compute geometric entry/exit suture coordinates (28 px spacing) and display results in an interactive dashboard.',
+    ],
+    architecture: [
+      'Synthetic skin/wound generator with ground-truth binary masks (OpenCV, NumPy).',
+      'Unified PyTorch training harness (AdamW, lr=0.001, early stopping, Cross-Entropy + reconstruction loss for Encoder-Decoder).',
+      'Sliding-window detection map -> binary mask -> scikit-image skeletonization -> perpendicular suture point geometry.',
+    ],
+    technologies: [
+      'Python',
+      'PyTorch',
+      'Google Colab',
+      'OpenCV',
+      'Scikit-learn',
+      'scikit-image',
+      'Pandas',
+      'Matplotlib',
+      'CUDA',
+    ],
+    verifiedResults: [
+      'Encoder-Decoder achieved the top patch-level score among 7 architectures: 83.10% F1, 82.99% accuracy, 82.13% precision, and 84.10% recall in the README evaluation table (dashboard screenshot reflects 83.2% F1 / 83.1% accuracy from a companion run).',
+      'Full-image sliding-window segmentation achieved an average IoU of 0.46 (range 0.38–0.51) across 4 synthetic test images, generating 20–34 candidate suture points per image.',
+    ],
+    limitations:
+      'Trained and evaluated strictly on synthetic wound images; IoU (0.38–0.51) indicates boundary refinement and real-tissue dataset validation (e.g., SutureBot2) are needed before practical use.',
+    disclaimer:
+      'Educational research prototype on synthetic data — not clinically validated and never for guiding real surgical procedures.',
   },
   {
     id: 'smart-glass-rpi5',
     repoName: 'Smart-Glass-for-Blind-People-bas-sur-Raspberry-Pi-5',
     title: 'AI Smart Glasses for Visually Impaired Mobility',
-    subtitle: 'Raspberry Pi 5 assistive wearable combining YOLOv11 object detection, ultrasonic ranging, fall detection, and audio feedback',
+    subtitle:
+      'Raspberry Pi 5 assistive wearable combining YOLOv11 vision, ultrasonic ranging, ADXL345 fall detection, Bluetooth audio, and WhatsApp/Twilio alerts',
     category: 'embedded-systems',
-    domainTags: ['Embedded AI', 'Computer Vision', 'Assistive Tech'],
+    domainTags: ['Embedded AI', 'Computer Vision', 'Assistive IoT'],
     featured: true,
     period: '2025–2026',
-    collaboration: 'Biomedical Engineering Project · Abir Ounifi (INTeK, Université de Jendouba)',
-    artifactStatus: 'Prototype & Report',
-    artifactNote: 'Detailed technical documentation + physical hardware prototype photo (source code not yet uploaded to repository).',
+    collaboration: 'Biomedical Engineering Project · Abir Ounifi (INTeK, University of Jendouba)',
+    artifactStatus: 'Architecture & Report',
+    artifactNote:
+      'Detailed technical documentation and hardware wiring/system architecture diagram mirrored locally (source code not yet uploaded to GitHub).',
     repoUrl: 'https://github.com/abirounifi/Smart-Glass-for-Blind-People-bas-sur-Raspberry-Pi-5',
-    imageUrl:
-      'https://raw.githubusercontent.com/abirounifi/Smart-Glass-for-Blind-People-bas-sur-Raspberry-Pi-5/main/image/prototype.jpeg',
-    imageCaption: 'Physical prototype of the Raspberry Pi 5 Smart Glass assistive mobility system.',
+    imageUrl: '/images/projects/smart-glass-architecture.jpg',
+    imageCaption:
+      'System wiring and hardware architecture diagram (Raspberry Pi 5, Camera Pi Module 2, HC-SR04 ultrasonic sensor, ADXL345 accelerometer, buzzer, power bank, and wireless earbuds).',
+    imageFit: 'contain',
     overview:
-      'An embedded AI biomedical assistive prototype built around a Raspberry Pi 5 to support visually impaired mobility and safety. It fuses real-time YOLOv11 computer vision from a Raspberry Pi Camera, HC-SR04 ultrasonic obstacle distance measurement, and ADXL345 accelerometer fall detection, communicating hazards via wireless earbuds.',
+      'Embedded AI assistive mobility prototype built around Raspberry Pi 5 to support visually impaired navigation and personal safety. Integrates real-time YOLOv11 object detection via Raspberry Pi Camera, HC-SR04 ultrasonic distance sensing, ADXL345 fall detection, Bluetooth earbud audio alerts, and WhatsApp/Twilio emergency fall notifications.',
     objectives: [
-      'Detect and identify surrounding objects in real time using YOLOv11 on Raspberry Pi 5.',
-      'Measure nearby obstacle distances via an HC-SR04 ultrasonic sensor.',
-      'Monitor motion for potential falls using an ADXL345 accelerometer.',
-      'Deliver accessible audio alerts through wireless earbuds and explore emergency fall notifications.',
+      'Run real-time object and obstacle detection using YOLOv11 and OpenCV on Raspberry Pi 5.',
+      'Measure short-range obstacle distance via an HC-SR04 ultrasonic sensor.',
+      'Detect sudden falls using an ADXL345 accelerometer and send WhatsApp/Twilio emergency alerts.',
+      'Deliver clear real-time audio feedback through Bluetooth earbuds.',
     ],
     architecture: [
-      'Image acquisition via Raspberry Pi Camera feeding YOLOv11 + OpenCV inference.',
-      'Parallel HC-SR04 ultrasonic obstacle ranging and ADXL345 fall-event sensing.',
-      'Wireless earbud audio feedback module communicating detected objects and hazards.',
+      'Camera Pi Module 2 -> Raspberry Pi 5 running YOLOv11 + OpenCV inference.',
+      'GPIO sensor fusion: HC-SR04 ultrasonic ranging (1 kΩ / 2 kΩ divider) + I²C ADXL345 fall sensing + buzzer.',
+      'Bluetooth wireless earbud audio guidance + WhatsApp/Twilio fall alert integration.',
     ],
-    technologies: ['Raspberry Pi 5', 'Python', 'YOLOv11', 'OpenCV', 'HC-SR04 Ultrasonic', 'ADXL345 Accelerometer', 'Wireless Audio'],
+    technologies: [
+      'Raspberry Pi 5',
+      'Python',
+      'YOLOv11',
+      'OpenCV',
+      'HC-SR04 Ultrasonic',
+      'ADXL345 Accelerometer',
+      'Bluetooth Audio',
+      'WhatsApp & Twilio API',
+    ],
     verifiedResults: [
       'Object detection throughput: approximately 22 FPS.',
       'Obstacle detection accuracy: 92% below 1 meter and 88% at 2 meters.',
@@ -249,316 +443,400 @@ export const ABIR_VERIFIED_PROJECTS: readonly VerifiedProjectItem[] = [
       'Fall alert response time: approximately 5 seconds during prototype testing.',
     ],
     limitations:
-      'Requires broader testing across varied lighting and complex environments, reduced false fall triggers, and portability/power optimization.',
-    disclaimer: 'Educational biomedical engineering prototype — not a certified medical device or replacement for established mobility aids.',
+      'Requires broader validation across challenging lighting and complex outdoor scenes, false-fall suppression, and power/ergonomics optimization.',
+    disclaimer:
+      'Educational assistive engineering prototype — not a certified medical device or replacement for established mobility aids.',
   },
   {
     id: 'eye-mouse-eog',
     repoName: 'Eye-Movement-Based-Mouse-Control-System',
     title: 'Eye-Movement Mouse Control (EOG + Vision)',
-    subtitle: 'Dual-modality assistive HCI exploring STM32/AD620AN Electrooculography acquisition and MediaPipe FaceMesh gaze tracking',
+    subtitle:
+      'Dual-modality assistive HCI combining AD620AN/STM32F429I-DISC1 Electrooculography acquisition with MediaPipe FaceMesh gaze tracking',
     category: 'signal-processing',
     domainTags: ['Biomedical Signals', 'STM32 Embedded', 'Assistive HCI'],
     featured: true,
-    period: '2025–2026',
-    collaboration: 'Semester Project 4 (PS4) · INTeK · Supervised by Dr. Radhia Garraoui & Dr. Ben Khalifa Anouar',
+    period: '2025–2026 (PS4)',
+    collaboration:
+      'Semester Project 4 (PS4, INTeK) · Abir Ounifi, Mahrez Mighri, Balkiss Bahrini, Farah Zouari · Sup.: Dr. Radhia Garraoui & Dr. Anouar Ben Khalifa',
     artifactStatus: 'Report & Documentation',
-    artifactNote: 'Detailed technical README + complete academic report PDF (`rapport-PS4-pfa.pdf`, 7.9 MB). README notes source code is not uploaded.',
+    artifactNote:
+      'Technical README + complete 40-page French/English-abstract academic report PDF (`rapport-PS4-pfa.pdf`, 7.9 MB). Source code is not uploaded in the repository.',
     repoUrl: 'https://github.com/abirounifi/Eye-Movement-Based-Mouse-Control-System',
     overview:
-      'Hands-free assistive human-computer interaction project investigating two complementary paradigms for eye-controlled cursor movement: physiological Electrooculography (EOG) acquisition/conditioning on STM32 hardware, and an RGB camera computer-vision fallback using MediaPipe FaceMesh iris landmarks.',
+      'Hands-free assistive human-computer interaction project investigating two complementary eye-controlled cursor paradigms: physiological Electrooculography (EOG) acquisition and conditioning on STM32 hardware (12-bit ADC with circular DMA), and an RGB webcam computer-vision alternative using MediaPipe FaceMesh 478 facial/iris landmarks.',
     objectives: [
-      'Acquire EOG bio-potentials using Ag/AgCl electrodes placed around the eyes.',
-      'Amplify and filter weak EOG signals with an AD620AN instrumentation amplifier and analog conditioning stage.',
-      'Digitize and process signals on an STM32F429I-DISC1 microcontroller for USB HID cursor control.',
-      'Evaluate RGB camera gaze tracking via MediaPipe FaceMesh as a low-noise alternative.',
+      'Acquire horizontal EOG bio-potentials (15–200 µV/°, 0–30 Hz) using Ag/AgCl surface electrodes.',
+      'Condition signals with an AD620AN instrumentation amplifier (G≈500, CMRR >100 dB) and analog high/low-pass filtering.',
+      'Digitize and process signals on STM32F429I-DISC1 (1 kHz 12-bit ADC + DMA, STM32CubeMX/CubeIDE/CubeMonitor, USB HID & UART).',
+      'Implement a camera-based MediaPipe FaceMesh gaze tracker sending UART commands to STM32 for reliable real-time cursor control.',
     ],
     architecture: [
-      'Analog front-end: Ag/AgCl electrodes → AD620AN instrumentation amplifier → analog filtering.',
-      'Embedded processing target: STM32F429I-DISC1 (STM32CubeMX, STM32CubeIDE, Embedded C, USB HID).',
-      'Computer-vision branch: Python + MediaPipe FaceMesh tracking facial and iris landmarks for real-time cursor movement.',
+      'Analog EOG chain: Ag/AgCl electrodes -> AD620AN / AD8232 stage -> 0.05–30 Hz conditioning -> STM32 PA0 (ADC1_IN0).',
+      'Embedded firmware: STM32F429I-DISC1 (Embedded C, circular DMA, threshold saccade detection, USB HID / UART 115200 baud).',
+      'Vision fallback: Python + MediaPipe FaceMesh iris ratios (landmarks 468 & 473) with 8-frame moving-average smoothing.',
     ],
-    technologies: ['EOG Biosignals', 'STM32F429I-DISC1', 'AD620AN', 'STM32CubeMX / CubeIDE', 'Embedded C', 'USB HID', 'Python', 'MediaPipe FaceMesh'],
+    technologies: [
+      'EOG Biosignals',
+      'STM32F429I-DISC1',
+      'AD620AN & AD8232',
+      'STM32CubeMX / CubeIDE / CubeMonitor',
+      'Embedded C (ADC/DMA/UART/USB HID)',
+      'Python',
+      'MediaPipe FaceMesh',
+    ],
     verifiedResults: [
-      'Camera-based MediaPipe FaceMesh pipeline demonstrated functional real-time cursor control across primary gaze directions.',
-      'EOG experiments documented practical biosignal noise and baseline stability challenges in analog acquisition.',
+      'Verified live EOG saccade peaks on STM32CubeMonitor while transparently documenting analog AD8232 high-pass noise limiting standalone EOG classification.',
+      'MediaPipe FaceMesh RGB camera pipeline achieved functional real-time cursor control across horizontal gaze directions (LEFT, RIGHT, CENTER) via PC-to-STM32 UART.',
     ],
-    limitations: 'Noise sensitivity affected EOG stability; source code is not currently published in the repository.',
-    disclaimer: 'Academic assistive technology research project (INTeK PS4, 2025–2026).',
+    limitations:
+      'AD8232 analog filtering noise limited standalone EOG directional classification; upward gaze and blink clicks remained lighting-sensitive in the RGB branch.',
+    disclaimer: 'Academic assistive technology engineering project (INTeK PS4, 2025–2026).',
   },
   {
     id: 'carotid-ultrasound',
     repoName: 'Carotid-Ultrasound-Image-Processing',
     title: 'Carotid Ultrasound Image Processing',
-    subtitle: 'Python speckle-denoising benchmark (Gaussian vs. Median) with PSNR/SSIM/CNR evaluation and stenosis contour exploration',
+    subtitle:
+      'Quantitative Python denoising & edge-detection application benchmarking Gaussian vs. Median filters across 84 ultrasound images (PSNR, SSIM, CNR)',
     category: 'medical-imaging',
-    domainTags: ['Medical Imaging', 'Python GUI', 'Ultrasound'],
+    domainTags: ['Medical Imaging', 'Quantitative Analysis', 'Python'],
     featured: true,
     period: '2026',
     collaboration: 'Biomedical Engineering Project · Abir Ounifi',
     artifactStatus: 'Source Code',
-    artifactNote: 'Python source directory (`src/`) + README with quantitative image quality benchmarks.',
+    artifactNote:
+      'Python source codebase (`src/`) + README benchmarks + CV verification of 84-image evaluation and edge-detection analysis.',
     repoUrl: 'https://github.com/abirounifi/Carotid-Ultrasound-Image-Processing',
     overview:
-      'Digital image processing application designed to enhance carotid artery visualization in ultrasound imaging. Provides an interactive Tkinter GUI to load ultrasound scans, apply and benchmark Gaussian vs. median denoising filters using standard image quality metrics, and explore contour-based carotid stenosis detection.',
+      'Desktop Python medical image processing application built to enhance carotid artery ultrasound imagery. Evaluates Gaussian and median speckle-denoising filters across 84 ultrasound images using objective quality metrics (PSNR, SSIM, CNR) and incorporates edge-detection and contour-based stenosis exploration inside an interactive Tkinter GUI.',
     objectives: [
-      'Reduce speckle and noise in carotid artery ultrasound scans.',
-      'Quantitatively compare Gaussian and median filtering using PSNR, SSIM, and CNR.',
-      'Provide an interactive GUI to load images, apply filters, and inspect contour-based stenosis cues.',
+      'Preprocess and reduce speckle noise in carotid artery ultrasound scans.',
+      'Quantitatively benchmark Gaussian vs. median denoising across 84 images using PSNR, SSIM, and CNR.',
+      'Implement edge-detection techniques and contour analysis for preliminary stenosis exploration.',
     ],
     architecture: [
-      'Image loading & preprocessing pipeline in Python (`OpenCV`, `NumPy`, `Pillow`).',
-      'Filter comparison and metric computation (`scikit-image`, `Matplotlib`).',
-      'Interactive desktop visualization interface (`Tkinter`) with preliminary contour-based stenosis module.',
+      'Ultrasound image ingestion and preprocessing (`OpenCV`, `NumPy`, `Pillow`).',
+      'Filter comparison, edge detection, and PSNR/SSIM/CNR metric engine (`scikit-image`, `Matplotlib`).',
+      'Interactive `Tkinter` visualization GUI with side-by-side comparison.',
     ],
-    technologies: ['Python', 'OpenCV', 'NumPy', 'scikit-image', 'Matplotlib', 'Pillow (PIL)', 'Tkinter'],
+    technologies: [
+      'Python',
+      'OpenCV',
+      'NumPy',
+      'scikit-image',
+      'Matplotlib',
+      'Pillow (PIL)',
+      'Tkinter',
+      'Edge Detection',
+    ],
     verifiedResults: [
-      'Gaussian filter achieved PSNR 36.46 dB and SSIM 0.9615 on the reported test scan.',
-      'Median filter achieved PSNR 34.64 dB and SSIM 0.9323 on the same test scan.',
-      'Both filters obtained a Contrast-to-Noise Ratio (CNR) of 1.94.',
+      'Evaluated Gaussian and median denoising across 84 carotid ultrasound images (per CV).',
+      'On the README reference scan: Gaussian achieved 36.46 dB PSNR and 0.9615 SSIM vs. 34.64 dB PSNR and 0.9323 SSIM for Median, both with 1.94 CNR.',
     ],
-    limitations: 'Contour-based stenosis detection is preliminary and requires broader clinical validation.',
+    limitations:
+      'Edge/contour-based stenosis exploration is preliminary and requires broader annotated clinical validation.',
     disclaimer: 'Academic medical imaging project — not intended for clinical diagnosis.',
   },
   {
     id: 'heartnova-arduino',
     repoName: 'Heart-Rate-Monitoring-and-Anomaly-Detection-System',
     title: 'HeartNova — Heart Rate & SpO₂ Monitor',
-    subtitle: 'Arduino UNO + MAX30102 optical vital-signs prototype with I²C LCD display, HC-05 Bluetooth telemetry, and anomaly alerts',
+    subtitle:
+      'Arduino + MAX30102 optical vital-signs prototype with I²C LCD readout, HC-05 Bluetooth telemetry, and tachycardia/bradycardia/hypoxia alerts',
     category: 'embedded-systems',
     domainTags: ['Embedded Instrumentation', 'Optical Biosensing', 'Bluetooth'],
-    featured: true,
-    period: '2024–2025',
-    collaboration: 'PS2 Team Project (INTeK) · Abir Ounifi, Sirine Melki, Farah Maghraoui, Emna Louati · Sup.: Dr. Hiba Helali',
+    featured: false,
+    period: '2024–2025 (PS2)',
+    collaboration:
+      'PS2 Team Project (INTeK, 1st Year Eng. Cycle) · Abir Ounifi, Sirine Melki, Farah Maghraoui, Emna Louati · Sup.: Dr. Hiba Helali',
     artifactStatus: 'Prototype & Report',
-    artifactNote: 'Detailed README + physical prototype photo (`prototype.png`) + PS2 academic report (`rapport_PS2.pdf`).',
+    artifactNote:
+      'Original physical breadboard prototype photo mirrored locally + 55-page academic report (`rapport_PS2.pdf`) containing full Embedded C/C++ firmware. (GitHub report uses Arduino UNO; CV references Arduino Uno R4.)',
     repoUrl: 'https://github.com/abirounifi/Heart-Rate-Monitoring-and-Anomaly-Detection-System',
-    imageUrl:
-      'https://raw.githubusercontent.com/abirounifi/Heart-Rate-Monitoring-and-Anomaly-Detection-System/main/prototype.png',
-    imageCaption: 'Physical HeartNova embedded prototype (Arduino UNO, MAX30102, I²C LCD, HC-05 Bluetooth, LED & buzzer).',
+    imageUrl: '/images/projects/heartnova-prototype.jpg',
+    imageCaption:
+      'Original physical HeartNova breadboard prototype (Arduino UNO, MAX30102 optical PPG sensor, 16×2 I²C LCD, HC-05 Bluetooth, red LED & active buzzer).',
+    imageFit: 'cover',
     overview:
-      'Collaborative second-semester biomedical engineering hardware prototype for real-time heart rate (BPM) and blood oxygen saturation (SpO₂) monitoring using an Arduino UNO and MAX30102 optical sensor, displaying live values locally on a 16×2 I²C LCD, transmitting wirelessly over Bluetooth HC-05, and triggering visual/audible alerts on abnormal thresholds.',
+      'Collaborative first-year engineering-cycle hardware prototype for real-time heart rate (BPM) and blood oxygen saturation (SpO₂) monitoring. Reads optical PPG signals from a MAX30102 sensor over I²C, displays live measurements on a 16×2 LCD, transmits wirelessly via HC-05 Bluetooth, and triggers red LED and active buzzer alarms on bradycardia (<60 BPM), tachycardia (>100 BPM), or hypoxia (<95% SpO₂).',
     objectives: [
-      'Measure real-time heart rate (BPM) and SpO₂ via a MAX30102 optical sensor.',
-      'Display live measurements on a 16×2 I²C LCD and stream data wirelessly via HC-05 Bluetooth.',
-      'Trigger immediate red LED and active buzzer alerts when readings fall outside thresholds.',
+      'Measure real-time heart rate (BPM) and SpO₂ non-invasively via MAX30102 optical sensing.',
+      'Display live measurements on a 16×2 I²C LCD and stream telemetry wirelessly via Bluetooth HC-05.',
+      'Trigger immediate visual (LED) and audible (5-second active buzzer) alerts for abnormal vital signs.',
     ],
     architecture: [
-      'Optical PPG acquisition (MAX30102 over I²C) processed in Embedded C/C++ on Arduino UNO.',
-      'Threshold-based anomaly detection driving local LED/buzzer alarms and LCD status readout.',
-      'UART serial wireless link via HC-05 Bluetooth module.',
+      'Optical PPG acquisition (MAX30102 red 660 nm & IR 880 nm LEDs over I²C) processed in Embedded C/C++.',
+      'Threshold anomaly classifier driving LED + buzzer alarms and 16×2 I²C LCD status display.',
+      'SoftwareSerial UART link to HC-05 Bluetooth module (9600 baud).',
     ],
-    technologies: ['Arduino UNO', 'Embedded C/C++', 'MAX30102 Sensor', 'I²C 16×2 LCD', 'Bluetooth HC-05', 'UART'],
+    technologies: [
+      'Arduino Uno / Uno R4',
+      'Embedded C/C++',
+      'MAX30102 Optical PPG',
+      'I²C 16×2 LCD',
+      'Bluetooth HC-05',
+      'UART',
+    ],
     verifiedResults: [
-      'Integrated physical prototype demonstrating live HR/SpO₂ readout, wireless Bluetooth transmission, and visual/audible anomaly alerting.',
+      'Delivered working physical prototype verified in report screenshots for normal rhythm (78 BPM), bradycardia alert (50 BPM), normal SpO₂, and hypoxia alarm.',
     ],
-    limitations: 'Educational threshold-based hardware prototype; requires clinical calibration for medical accuracy.',
-    disclaimer: 'Intended for educational and experimental purposes — not a certified medical device.',
+    limitations:
+      'Educational threshold-based prototype; MAX30102 stabilization takes several seconds and requires clinical calibration for diagnostic accuracy.',
+    disclaimer: 'Educational biomedical instrumentation prototype — not a certified medical device.',
   },
   {
     id: 'mediagent-llm',
     repoName: 'MediAgent',
     title: 'MediAgent — Multi-Agent Biomedical Assistant',
-    subtitle: 'Three-agent LLM workflow coordinating symptom analysis, medical knowledge retrieval, and structured health guidance',
+    subtitle:
+      'Three-agent LLM workflow coordinating symptom analysis, medical knowledge retrieval, and structured health guidance in Streamlit',
     category: 'ai-ml',
     domainTags: ['Biomedical AI', 'Multi-Agent LLM', 'Python'],
-    featured: true,
+    featured: false,
     period: '2026',
     collaboration: 'Biomedical AI Project · Abir Ounifi',
     artifactStatus: 'Source Code',
     artifactNote: 'Python application source (`mediagent/`) + technical README.',
     repoUrl: 'https://github.com/abirounifi/MediAgent',
     overview:
-      'Multi-agent biomedical assistant built with Python, Streamlit, LangChain, and Groq API (LLaMA 3.3). Orchestrates three specialized agents—symptom analysis, medical information retrieval, and recommendation synthesis—to turn user-reported symptoms into structured health guidance.',
+      'Multi-agent biomedical assistant built with Python, Streamlit, LangChain, and Groq API (LLaMA 3.3). Coordinates three specialized agents—symptom analysis, medical knowledge retrieval, and recommendation synthesis—to convert user-reported symptoms into structured educational guidance.',
     objectives: [
       'Decompose symptom intake into specialized collaborating AI agents.',
-      'Combine symptom parsing, medical knowledge retrieval, and structured health guidance.',
-      'Provide a clean interactive web interface using Streamlit.',
+      'Combine symptom parsing, medical knowledge lookup, and structured health recommendation synthesis.',
+      'Provide a clean interactive Streamlit interface.',
     ],
     architecture: [
-      'Agent 1: Symptom analysis agent parsing user-described symptoms.',
-      'Agent 2: Medical knowledge retrieval agent surfacing relevant reference context.',
-      'Agent 3: Recommendation agent generating structured health guidance via LangChain + Groq LLaMA 3.3.',
+      'Agent 1: Symptom analysis agent extracting structured indicators from user text.',
+      'Agent 2: Medical knowledge retrieval agent surfacing relevant clinical context.',
+      'Agent 3: Recommendation synthesis agent powered by LangChain + Groq LLaMA 3.3.',
     ],
     technologies: ['Python 3.11', 'Streamlit', 'LangChain', 'Groq API (LLaMA 3.3)', 'python-dotenv'],
-    verifiedResults: [
-      'Functional 3-agent orchestration pipeline and interactive Streamlit interface.',
-    ],
-    limitations: 'Educational multi-agent prototype dependent on external Groq LLM API configuration.',
-    disclaimer: 'Educational project — does not replace professional medical advice, diagnosis, or treatment.',
+    verifiedResults: ['Functional 3-agent orchestration pipeline and interactive Streamlit UI.'],
+    limitations: 'Educational multi-agent prototype dependent on external Groq API credentials.',
+    disclaimer:
+      'Educational project — does not replace professional medical advice, diagnosis, or treatment.',
   },
   {
     id: 'medimaint-web',
     repoName: 'MediMaint',
     title: 'MediMaint — Hospital Equipment Maintenance App',
-    subtitle: 'Preventive maintenance management web app with department tracking, scheduling alerts, and rule-based failure-risk scoring',
+    subtitle:
+      'Preventive maintenance web application with 6-department medical device tracking, overdue scheduling alerts, and rule-based risk scoring',
     category: 'clinical-web',
     domainTags: ['Clinical Engineering', 'Preventive Maintenance', 'Web App'],
     featured: false,
     period: '2026',
     collaboration: 'Clinical Engineering Web Project · Abir Ounifi',
     artifactStatus: 'Source Code',
-    artifactNote: 'Complete front-end web codebase (`HTML5`, `CSS3`, `JavaScript`, ~74 KB) + structured README.',
+    artifactNote: 'Complete front-end web codebase (`HTML5`, `CSS3`, `JavaScript`) + structured README.',
     repoUrl: 'https://github.com/abirounifi/MediMaint',
     overview:
-      'Web application supporting hospital biomedical engineering teams in organizing preventive maintenance schedules, monitoring medical devices across six clinical departments (Cardiology, ER, ICU, Radiology, Pediatrics, Operating Room), surfacing overdue alerts, and scoring failure risk via rule-based heuristics.',
+      'Browser-based application supporting hospital biomedical engineering teams in tracking medical equipment across six clinical departments (Cardiology, ER, ICU, Radiology, Pediatrics, Operating Room), scheduling preventive maintenance, flagging overdue inspections, and computing rule-based failure risk.',
     objectives: [
-      'Track hospital equipment status and maintenance history across clinical departments.',
-      'Automatically compute upcoming maintenance dates and alert staff to critical deadlines.',
-      'Estimate equipment failure risk using transparent rule-based scoring on recorded faults.',
+      'Track hospital equipment status and maintenance logs across clinical departments.',
+      'Automatically calculate upcoming maintenance deadlines and highlight critical alerts.',
+      'Score failure risk via transparent rule-based heuristics on recorded faults.',
     ],
     architecture: [
-      'Multi-page browser architecture (`index.html`, `equipements.html`, `alertes.html`, `fiche.html`).',
-      'Simulated clinical inventory store (`data.js`) covering ECGs, ventilators, monitors, defibrillators, ultrasound, pumps, and incubators.',
-      'Maintenance scheduling and rule-based risk engine (`prediction.js`).',
+      'Multi-page web interface (`index.html`, `equipements.html`, `alertes.html`, `fiche.html`).',
+      'Simulated hospital inventory (`data.js`) covering ECGs, ventilators, monitors, defibrillators, ultrasound, pumps, and incubators.',
+      'Scheduling and rule-based failure-risk engine (`prediction.js`).',
     ],
-    technologies: ['HTML5', 'CSS3', 'JavaScript', 'Rule-Based Risk Scoring', 'Clinical Inventory Workflows'],
+    technologies: ['HTML5', 'CSS3', 'JavaScript', 'Rule-Based Risk Scoring', 'Preventive Maintenance'],
     verifiedResults: [
-      'Self-contained zero-backend prototype supporting dashboard views, equipment detail sheets, maintenance alerts, and department filtering.',
+      'Zero-backend interactive prototype with department dashboards, equipment sheets, and alert workflows.',
     ],
-    limitations: 'Uses simulated equipment records and rule-based heuristics rather than a live hospital database or validated ML model.',
-    disclaimer: 'Educational biomedical engineering prototype — not a certified hospital maintenance safety system.',
+    limitations:
+      'Operates on simulated inventory records and rule-based heuristics rather than a live hospital CMMS database.',
+    disclaimer:
+      'Educational clinical-engineering prototype — not a certified hospital maintenance safety system.',
   },
   {
     id: 'diabetes-matlab-svm',
     repoName: 'Diabetes-Prediction-Application-with-MATLAB',
     title: 'Diabetes Prediction App (MATLAB + SVM)',
-    subtitle: 'Interactive MATLAB App Designer desktop interface powered by an SVM binary classifier on Pima Indians Diabetes data',
+    subtitle:
+      'Interactive MATLAB App Designer desktop GUI powered by a Support Vector Machine classifier trained on Pima Indians Diabetes features',
     category: 'ai-ml',
     domainTags: ['Medical ML', 'MATLAB', 'SVM'],
     featured: false,
-    period: '2024–2025',
-    collaboration: 'PS1 Team Project (INTeK) · Abir Ounifi, Afef Habbachi, Nada Bouali · Sup.: Dr. Ahmed Chefi & Dr. Zeineb Chebbi',
+    period: '2024–2025 (PS1)',
+    collaboration:
+      'PS1 Team Project (INTeK, 1st Year Eng. Cycle) · Abir Ounifi, Afef Habbachi, Nada Bouali · Sup.: Dr. Ahmed Chefi & Dr. Zeineb Chebbi',
     artifactStatus: 'Report & Documentation',
-    artifactNote: 'Detailed README + academic project report PDF (`rapport_PS1.pdf`).',
+    artifactNote:
+      'Technical README + 39-page academic report (`rapport_PS1.pdf`) including complete MATLAB App Designer source code in annexes.',
     repoUrl: 'https://github.com/abirounifi/Diabetes-Prediction-Application-with-MATLAB',
     overview:
-      'First-semester biomedical engineering academic team project developing an interactive MATLAB App Designer interface that accepts 8 clinical and demographic features (pregnancies, glucose, blood pressure, skin thickness, insulin, BMI, Diabetes Pedigree Function, age) and runs a Support Vector Machine (SVM) trained on the Pima Indians Diabetes dataset.',
+      'First-year engineering-cycle academic team project building a MATLAB App Designer interface that accepts 8 clinical and demographic inputs (pregnancies, glucose, blood pressure, skin thickness, insulin, BMI, Diabetes Pedigree Function, age) and executes a trained Support Vector Machine (SVM) model on the Pima Indians Diabetes dataset.',
     objectives: [
-      'Explore and visualize clinical diabetes risk parameters.',
-      'Train a supervised SVM classifier for diabetic vs. non-diabetic prediction.',
-      'Integrate the trained model into an accessible MATLAB App Designer GUI.',
+      'Analyze and visualize diabetes risk features alongside epidemiological context.',
+      'Train a supervised binary SVM classifier for diabetic vs. non-diabetic prediction.',
+      'Package the model inside an accessible MATLAB App Designer desktop UI.',
     ],
     architecture: [
-      'Dataset ingestion & feature preprocessing in MATLAB on the 8-feature Pima Indians Diabetes dataset.',
-      'Supervised SVM binary classification model integrated into MATLAB App Designer UI.',
+      'CSV dataset ingestion, distribution analysis, and preprocessing in MATLAB.',
+      'Supervised SVM binary model (`svmDiabetesModel.mat`) integrated into `diabetes_prediction_app`.',
     ],
-    technologies: ['MATLAB', 'MATLAB App Designer', 'Support Vector Machine (SVM)', 'Pima Indians Diabetes Dataset'],
+    technologies: [
+      'MATLAB',
+      'MATLAB App Designer',
+      'Support Vector Machine (SVM)',
+      'Pima Indians Diabetes Dataset',
+    ],
     verifiedResults: [
-      'Delivered an interactive MATLAB GUI application evaluating patient parameters through the trained SVM classifier.',
+      'Delivered functional MATLAB desktop interface evaluating patient parameters with color-coded risk indicator lamp.',
     ],
-    limitations: 'Academic prototype; README notes further multi-metric evaluation and population diversity expansion as future work.',
-    disclaimer: 'Educational and research prototype — predictions are not a medical diagnosis.',
-  },
-  {
-    id: 'suture-ai',
-    repoName: 'SutureAI-Wound-Detection-and-Planning',
-    title: 'SutureAI — Wound Detection & Suture Planning',
-    subtitle: 'Deep learning benchmark comparing 7 architectures for automatic wound detection and suture-point calculation (synthetic demo)',
-    category: 'medical-imaging',
-    domainTags: ['Medical Imaging', 'Deep Learning', 'Surgical AI'],
-    featured: false,
-    period: 'Dec 2026',
-    collaboration: 'Deep Learning Demonstration · Abir Ounifi',
-    artifactStatus: 'README Summary',
-    artifactNote: 'Public repository currently contains a concise README summary only; implementation code is not yet uploaded.',
-    repoUrl: 'https://github.com/abirounifi/SutureAI-Wound-Detection-and-Planning',
-    overview:
-      'Demonstration project exploring automatic wound detection and suture-point calculation with deep learning, comparing 7 model architectures (including Encoder-Decoder, CNN, GRU, LSTM, and Transformer variants) on synthetic data.',
-    objectives: [
-      'Automatically detect wound boundaries and compute candidate suture placement points.',
-      'Benchmark 7 deep learning architectures on synthetic demonstration data.',
-    ],
-    architecture: [
-      'Comparative deep learning study across Encoder-Decoder, CNN, GRU, LSTM, and Transformer architectures (synthetic demo dataset).',
-    ],
-    technologies: ['Deep Learning', 'Encoder-Decoder', 'CNN', 'GRU / LSTM', 'Transformer'],
-    verifiedResults: [
-      'Repository README reports a best F1 score of 83.2% across 7 compared models on synthetic demonstration data.',
-    ],
-    limitations: 'Trained/evaluated on synthetic demonstration data; source code and detailed evaluation notebooks are not yet published in this repository.',
-    disclaimer: 'Synthetic demonstration summary — not validated for clinical surgical use.',
-  },
-  {
-    id: 'surgical-jetson',
-    repoName: 'Surgical-Instrument-Segmentation-with-Jetson-Nano',
-    title: 'Surgical Instrument Segmentation (Jetson Nano)',
-    subtitle: 'Lightweight deep learning segmentation of surgical instruments in endoscopic images targeting NVIDIA Jetson Nano',
-    category: 'medical-imaging',
-    domainTags: ['Medical Imaging', 'Edge AI', 'Jetson Nano'],
-    featured: false,
-    period: 'Dec 2026',
-    collaboration: 'Edge Medical AI Exploration · Abir Ounifi',
-    artifactStatus: 'README Summary',
-    artifactNote: 'Public repository currently contains a brief README overview only; source code and metrics are not yet uploaded.',
-    repoUrl: 'https://github.com/abirounifi/Surgical-Instrument-Segmentation-with-Jetson-Nano',
-    overview:
-      'Edge medical imaging project focusing on lightweight deep-learning neural networks for segmenting surgical instruments in endoscopic imagery targeting NVIDIA Jetson Nano embedded hardware.',
-    objectives: [
-      'Segment surgical instruments in endoscopic imagery using lightweight neural architectures.',
-      'Target embedded inference constraints on NVIDIA Jetson Nano.',
-    ],
-    architecture: [
-      'Lightweight endoscopic segmentation neural network targeting NVIDIA Jetson Nano deployment.',
-    ],
-    technologies: ['Deep Learning', 'Endoscopic Image Segmentation', 'Lightweight Neural Networks', 'NVIDIA Jetson Nano'],
-    verifiedResults: [
-      '[PENDING] Detailed quantitative metrics and implementation source code have not yet been uploaded to this repository.',
-    ],
-    limitations: 'Currently published as a concise concept/overview README without uploaded model weights or benchmark code.',
-    disclaimer: 'Research/educational edge-AI concept summary.',
+    limitations:
+      'Academic prototype; report identifies multi-population expansion and advanced ML validation as future improvements.',
+    disclaimer: 'Educational medical ML prototype — predictions are not a medical diagnosis.',
   },
 ];
 
 export const ABIR_VERIFIED_EXPERIENCE: readonly VerifiedExperienceEntry[] = [
   {
     id: 'micu-internship-2026',
-    verified: true,
-    role: 'Summer Biomedical Engineering Intern',
+    role: 'Biomedical Engineering Intern',
     organization: 'Medical Intensive Care Unit (MICU) — M’hamed Bourguiba Regional Hospital',
-    location: 'Kef, Tunisia',
-    period: 'June–July 2026',
+    location: 'Le Kef, Tunisia',
+    period: 'June – August 2026',
+    badge: 'MICU CLINICAL INTERNSHIP',
     summary:
-      'Designed and prototyped SepsisDefender inside a hospital intensive care setting, bridging clinical bedside hardware communication with machine learning risk estimation.',
+      'Bridged clinical ICU instrumentation with applied machine learning, building SepsisDefender while gaining direct exposure to intensive care and hemodialysis medical equipment.',
     highlights: [
-      'Implemented Ethernet physiological parameter acquisition from an EDAN multiparameter patient monitor.',
-      'Prepared clinical time-series inputs and trained an XGBoost sepsis early-risk model on the PhysioNet/CinC Challenge 2019 dataset.',
-      'Built the Python SepsisDefender visualization and early-warning prototype (96.1% sensitivity at threshold 0.3854; documented 69.1% false-alarm rate and clinical validation requirements).',
+      'Developed an XGBoost-based application (SepsisDefender) for early sepsis prediction using clinical and physiological data from PhysioNet 2019 (96.1% sensitivity at threshold 0.3854; 69.1% false-alarm rate documented transparently).',
+      'Acquired physiological measurements from an EDAN multiparameter patient monitor through Ethernet communication and built the preprocessing, feature analysis, model training, and visualization pipeline.',
+      'Gained practical clinical experience with biomedical equipment including patient monitoring systems, hemodialysis equipment, and hospital preventive maintenance.',
     ],
     linkedProjectId: 'sepsis-defender',
   },
   {
-    id: 'exp-pending-slot',
-    verified: false,
-    role: '[PENDING] Additional Laboratory, Clinical, or Engineering Experience',
-    organization: '[PENDING] Organization / Laboratory Name',
-    location: '[PENDING] Location',
-    period: '[PENDING] Dates',
+    id: 'biomed-dept-internship-2025',
+    role: 'Biomedical Engineering Intern',
+    organization: 'Biomedical Engineering Department — M’hamed Bourguiba Regional Hospital',
+    location: 'Le Kef, Tunisia',
+    period: 'June 2025',
+    badge: 'HOSPITAL ENGINEERING',
     summary:
-      'Reserved slot for any additional verified clinical internships, research lab attachments, or biomedical engineering roles Abir wishes to add.',
+      'Hands-on hospital clinical engineering observation internship focused on medical device operation, hospital maintenance workflows, and multi-department clinical instrumentation.',
     highlights: [
-      '[PENDING] Verified responsibilities, instrumentation, and measurable engineering outcomes.',
+      'Observed the operation, preventive/corrective maintenance, and clinical applications of medical equipment across multiple hospital departments.',
     ],
   },
 ];
 
-export const ABIR_ACHIEVEMENTS_SLOTS = [
+export const ABIR_CERTIFICATIONS: readonly VerifiedCertificationItem[] = [
   {
-    id: 'ach-pending-1',
-    verified: false,
-    category: 'Certifications & Technical Training',
-    title: '[PENDING] Verified Certifications & Specialized Courses',
-    issuer: '[PENDING] Issuing Organization',
-    period: '[PENDING] Year',
-    note: 'No certifications or awards are currently listed on Abir’s public GitHub profile. Verified certificates (AI/ML, medical imaging, embedded systems, or clinical engineering) will appear here once supplied.',
+    id: 'cert-nvidia-dl',
+    title: 'Getting Started with Deep Learning',
+    issuer: 'NVIDIA',
+    period: '2025',
+    category: 'AI & Data Science',
   },
   {
-    id: 'ach-pending-2',
-    verified: false,
-    category: 'Academic Honors & Distinctions',
-    title: '[PENDING] Honors, Competitions & Publications',
-    issuer: '[PENDING] Institution / Conference',
-    period: '[PENDING] Year',
-    note: 'Reserved strictly for verified academic distinctions, biomedical competitions, posters, or scientific publications.',
+    id: 'cert-siemens-ct-basics',
+    title: 'CT Essentials: CT Basics',
+    issuer: 'Siemens Healthineers Academy',
+    period: '2026',
+    category: 'Medical Imaging',
   },
-] as const;
+  {
+    id: 'cert-siemens-ct-iq',
+    title: 'CT Essentials: CT Image Quality',
+    issuer: 'Siemens Healthineers Academy',
+    period: '2026',
+    category: 'Medical Imaging',
+  },
+  {
+    id: 'cert-siemens-contrast',
+    title: 'Contrast Media in CT: Fundamentals for Hybrid Imaging Technologists',
+    issuer: 'Siemens Healthineers Academy',
+    period: '2026',
+    category: 'Medical Imaging',
+  },
+  {
+    id: 'cert-canon-spectral-ct',
+    title: 'Spectral CT in Modern Radiology',
+    issuer: 'Canon Medical Academy',
+    period: '2026',
+    category: 'Medical Imaging',
+  },
+  {
+    id: 'cert-skillmed-iso',
+    title: 'ISO 13485 and ISO 14971',
+    issuer: 'SkillMed',
+    period: '2026',
+    category: 'Regulatory & Clinical',
+    credentialNote: 'Medical device quality management & risk management standards',
+  },
+  {
+    id: 'cert-cdoss-iot',
+    title: 'Internet of Things (IoT) Certification',
+    issuer: 'CDOSS',
+    period: '2025–2027',
+    category: 'IoT & Software',
+    credentialNote: 'License ID: CDOSS-CIOT-111501115 (verified on cdoss.org)',
+  },
+  {
+    id: 'cert-intek-genomics',
+    title: 'Training in Data Science Applied to Cancer Genomics',
+    issuer: 'INTeK',
+    period: '2025',
+    category: 'AI & Data Science',
+  },
+  {
+    id: 'cert-ieeextreme',
+    title: 'IEEExtreme 19.0 Programming Competition — UniPy Team',
+    issuer: 'IEEE',
+    period: '2025',
+    category: 'IoT & Software',
+  },
+  {
+    id: 'cert-flutter',
+    title: 'Mobile Application Development with Flutter',
+    issuer: 'Tunivisions Club, INTeK',
+    period: '2025',
+    category: 'IoT & Software',
+  },
+  {
+    id: 'cert-efe-green',
+    title: 'Green Business Model Canvas — Ready For Tomorrow (Participation)',
+    issuer: 'EFE Tunisia',
+    period: '2025',
+    category: 'Regulatory & Clinical',
+  },
+];
+
+export const ABIR_CLUBS: readonly VerifiedClubItem[] = [
+  { name: 'IEEE INTeK Student Branch', role: 'Member', period: '2025–Present' },
+  { name: 'Biomedical Engineering Club (INTeK)', role: 'Member', period: '2024–Present' },
+  { name: 'LEO Club El Kef — Acropolis', role: 'Member', period: '2024–Present' },
+  { name: 'Enactus — Limite-less (INTeK)', role: 'Member', period: '2025–Present' },
+  { name: 'Tunivisions (INTeK)', role: 'Member', period: '2025–Present' },
+];
+
+export const ABIR_ACTIVITIES: readonly VerifiedActivityGroup[] = [
+  {
+    title: 'Scientific Conferences',
+    items: [
+      '22nd International Conference on Cyberworlds (CW2023), Sousse, Tunisia — Oct. 3–5, 2023',
+      'Scientific Conference, Hotel Dar Ismail, Tabarka, Tunisia — Dec. 6–7, 2024',
+    ],
+  },
+  {
+    title: 'Technical & Industrial Visits',
+    items: [
+      'Study visit to NOVATION City, Sousse, Tunisia (2026)',
+      'Technical visit to Sofemed (2025)',
+    ],
+  },
+  {
+    title: 'Seminars, Workshops & Biomedical Engineering Days',
+    items: [
+      'Seminar on Medical Imaging and Computer-Aided Diagnosis (Feb. 2026)',
+      'Entrepreneurship Training Session (2026) & Workshop on Aromatic and Medicinal Plants (INTeK)',
+      'Biomedical Engineering Day — INTeK: Participant across 1st, 2nd, 3rd & 4th Editions (2022–2025)',
+    ],
+  },
+];

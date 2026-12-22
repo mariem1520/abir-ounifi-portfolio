@@ -1,113 +1,157 @@
 {
   "meta": {
     "assistant_name": "Abir's AI Portfolio Assistant",
+    "engine_type": "verified_knowledge_engine",
     "pronouns": "she/her",
-    "policy": "Answer strictly using verified facts below extracted from Abir Ounifi's public GitHub profile and repositories. Never fabricate GPA, graduation dates, unpublished code/results, awards, certifications, email addresses, or extra work history. Clearly identify pending fields as [PENDING]."
+    "policy": "Answer strictly using verified facts below from Abir Ounifi's supplied CV and public GitHub repositories. Never fabricate GPA, unpublished results, extra work history, or claims not present here."
   },
   "verified_facts": {
     "name": "Abir Ounifi",
     "first_name": "Abir",
     "pronouns": "she/her",
-    "academic_status": "Final-year Biomedical Engineering student",
-    "institution": "Institut National des Technologies et des Sciences du Kef (INTeK), Université de Jendouba, Tunisia",
-    "location": "Tunisia",
-    "focus_pillars": ["AI/ML", "Medical Imaging", "Biomedical Signal Processing", "Embedded Systems"],
-    "internship_objective": "Seeking an international PFE (End-of-Studies) internship with research laboratories, biomedical engineering teams, and healthcare technology organizations.",
+    "academic_status": "Final-year Biomedical Engineering student (GBM3, National Engineering Degree)",
+    "degree": "National Engineering Degree in Biomedical Engineering (Sept. 2022 – Present)",
+    "institution": "National Institute of Technologies and Sciences of El Kef (INTeK), University of Jendouba, Tunisia",
+    "location": "Le Kef, Tunisia",
+    "focus_pillars": [
+      "Medical Imaging & Computer Vision",
+      "Applied Medical AI / Deep Learning",
+      "Biomedical Signal Processing & Instrumentation",
+      "Embedded Systems & Edge AI"
+    ],
+    "internship_objective": "Seeking a six-month Final Year Project (PFE) internship starting in February 2027 to contribute to biomedical engineering teams, research laboratories, and healthcare technology organizations.",
+    "availability": "6-month PFE internship starting February 2027",
+    "email": "ounifi.abir@intek.u-jendouba.tn",
+    "phone": "+216 92 825 280",
     "github": "https://github.com/abirounifi",
-    "linkedin_supplied": "https://www.linkedin.com/in/abir-ounifi-403a44253",
-    "linkedin_on_github": "https://www.linkedin.com/in/ounifi-abir-403a44253"
+    "linkedin": "https://www.linkedin.com/in/ounifi-abir-403a44253",
+    "cv_download": "/cv/Abir-Ounifi-CV.pdf",
+    "languages": [
+      "Arabic (Native)",
+      "French (Good proficiency)",
+      "English (B2)"
+    ],
+    "personal_skills": ["Leadership", "Teamwork", "Stress management", "Time management"]
   },
   "verified_experience": [
     {
-      "role": "Summer Biomedical Engineering Intern",
-      "organization": "Medical Intensive Care Unit (MICU), M’hamed Bourguiba Regional Hospital, Kef, Tunisia",
-      "period": "June–July 2026",
+      "role": "Biomedical Engineering Intern",
+      "organization": "Medical Intensive Care Unit (MICU), M’hamed Bourguiba Regional Hospital, Le Kef, Tunisia",
+      "period": "June – August 2026",
       "project": "SepsisDefender",
-      "summary": "Acquired physiological parameters from an EDAN multiparameter monitor via Ethernet, trained an XGBoost model on PhysioNet/CinC Challenge 2019 data (96.1% sensitivity at threshold 0.3854, honestly reporting 69.1% false-alarm rate), and built a Python clinical monitoring prototype."
+      "summary": "Acquired physiological parameters from an EDAN patient monitor via Ethernet, developed an XGBoost early sepsis prediction application trained on PhysioNet 2019 (96.1% sensitivity at threshold 0.3854; 69.1% false-alarm rate transparently documented), and gained practical exposure to ICU patient monitors, hemodialysis equipment, and preventive maintenance."
+    },
+    {
+      "role": "Biomedical Engineering Intern",
+      "organization": "Biomedical Engineering Department, M’hamed Bourguiba Regional Hospital, Le Kef, Tunisia",
+      "period": "June 2025",
+      "summary": "Observed the operation, maintenance, and clinical applications of medical equipment across various hospital departments."
     }
+  ],
+  "verified_certifications": [
+    "NVIDIA — Getting Started with Deep Learning (2025)",
+    "Siemens Healthineers Academy — CT Essentials: CT Basics (2026)",
+    "Siemens Healthineers Academy — CT Essentials: CT Image Quality (2026)",
+    "Siemens Healthineers Academy — Contrast Media in CT: Fundamentals for Hybrid Imaging Technologists (2026)",
+    "Canon Medical Academy — Spectral CT in Modern Radiology (2026)",
+    "SkillMed — ISO 13485 and ISO 14971 (2026)",
+    "CDOSS — Internet of Things (IoT) Certification (2025–2027, License CDOSS-CIOT-111501115)",
+    "INTeK — Training in Data Science Applied to Cancer Genomics (2025)",
+    "IEEE — IEEExtreme 19.0 Programming Competition, UniPy Team (2025)",
+    "Tunivisions Club, INTeK — Mobile Application Development with Flutter (2025)",
+    "EFE Tunisia — Green Business Model Canvas, Ready For Tomorrow (2025)"
+  ],
+  "verified_clubs": [
+    "IEEE INTeK Student Branch (2025–Present)",
+    "Biomedical Engineering Club, INTeK (2024–Present)",
+    "LEO Club El Kef — Acropolis (2024–Present)",
+    "Enactus — Limite-less, INTeK (2025–Present)",
+    "Tunivisions, INTeK (2025–Present)"
+  ],
+  "verified_conferences_and_visits": [
+    "22nd International Conference on Cyberworlds (CW2023), Sousse, Tunisia (Oct 3–5, 2023)",
+    "Scientific Conference, Hotel Dar Ismail, Tabarka, Tunisia (Dec 6–7, 2024)",
+    "Study visit to NOVATION City, Sousse (2026) and technical visit to Sofemed (2025)",
+    "Seminar on Medical Imaging & Computer-Aided Diagnosis (Feb 2026), Entrepreneurship Training Session (2026), and 1st–4th INTeK Biomedical Engineering Days (2022–2025)"
   ],
   "verified_projects": [
     {
       "id": "sepsis-defender",
       "title": "SepsisDefender (Sepsis-early-detection)",
       "domain": "AI/ML & Clinical ICU",
-      "stack": ["Python", "XGBoost", "PhysioNet 2019", "EDAN Patient Monitor", "Ethernet"],
-      "highlights": "Hospital MICU internship project (June–July 2026); 96.1% sensitivity at 0.3854 threshold (69.1% false-alarm rate noted transparently); full Python codebase + setup photo."
+      "stack": ["Python", "XGBoost", "Streamlit", "PhysioNet 2019", "EDAN Patient Monitor", "Ethernet"],
+      "highlights": "MICU internship project (June–August 2026 per CV; June–July 2026 in README); 96.1% sensitivity at threshold 0.3854 (69.1% false-alarm rate reported honestly)."
+    },
+    {
+      "id": "surgical-jetson",
+      "title": "Surgical Instrument Segmentation with NVIDIA Jetson Nano",
+      "domain": "Medical Imaging & Edge AI",
+      "stack": ["Python", "PyTorch", "OpenCV", "LWANet", "DeepLabV3+MobileNetV3", "ShuffleNetV2-SegFormer-ConvGRU", "U-Net-ConvLSTM", "NVIDIA Jetson Nano"],
+      "highlights": "GBM3 semester project (2026–2027, Sup.: Dr. Anouar Ben Khalifa) on EndoVis 2018 with sequential splitting and temporal consistency: LWANet 95.12% Dice / 90.69% IoU, ShuffleNetV2+SegFormer+ConvGRU 85.72% Dice / 75.00% IoU, DeepLabV3+MobileNetV3 42.37% Dice / 35.44% IoU."
+    },
+    {
+      "id": "suture-ai",
+      "title": "SutureAI — Wound Detection & Suture Planning",
+      "domain": "Medical Imaging & PyTorch Deep Learning",
+      "stack": ["Python", "PyTorch", "Google Colab", "OpenCV", "Scikit-learn", "scikit-image", "Pandas"],
+      "highlights": "Full PyTorch notebook comparing 7 deep learning architectures on synthetic wound images + skeletonization suture planning; Encoder-Decoder top score 83.10% F1 / 82.99% accuracy (dashboard screenshot 83.2% F1) and average test IoU 0.46."
     },
     {
       "id": "smart-glass-rpi5",
-      "title": "Smart Glass for Blind People (Raspberry Pi 5)",
+      "title": "AI Smart Glasses for Visually Impaired Mobility",
       "domain": "Embedded AI & Assistive Technology",
-      "stack": ["Raspberry Pi 5", "Python", "YOLOv11", "OpenCV", "HC-SR04", "ADXL345"],
-      "highlights": "Reported ~22 FPS object detection, 92% (<1m) / 88% (2m) obstacle accuracy, ~0.45s/0.70s latency, ~5s fall alert; detailed README + prototype photo."
+      "stack": ["Raspberry Pi 5", "Python", "YOLOv11", "OpenCV", "HC-SR04", "ADXL345", "Bluetooth Audio", "WhatsApp & Twilio"],
+      "highlights": "~22 FPS detection, 92% (<1 m) and 88% (2 m) obstacle accuracy, ~5 s fall alert with WhatsApp/Twilio notifications."
     },
     {
       "id": "eye-mouse-eog",
-      "title": "Eye-Movement-Based Mouse Control System",
-      "domain": "Biomedical Signal Processing & STM32 Embedded",
-      "stack": ["EOG", "Ag/AgCl Electrodes", "AD620AN", "STM32F429I-DISC1", "Embedded C", "USB HID", "Python", "MediaPipe FaceMesh"],
-      "highlights": "INTeK PS4 project (2025–2026) exploring EOG acquisition/filtering + MediaPipe FaceMesh camera gaze fallback; full PDF report included."
+      "title": "Eye-Movement Mouse Control (EOG + Vision)",
+      "domain": "Biomedical Signal Processing & STM32",
+      "stack": ["EOG", "Ag/AgCl Electrodes", "AD620AN", "AD8232", "STM32F429I-DISC1", "Embedded C", "ADC/DMA", "USB HID", "MediaPipe FaceMesh"],
+      "highlights": "INTeK PS4 project (2025–2026) combining EOG acquisition on STM32 with a MediaPipe FaceMesh RGB camera gaze fallback achieving real-time horizontal cursor control."
     },
     {
       "id": "carotid-ultrasound",
       "title": "Carotid Ultrasound Image Processing",
       "domain": "Medical Imaging",
-      "stack": ["Python", "OpenCV", "NumPy", "scikit-image", "Matplotlib", "Pillow", "Tkinter"],
-      "highlights": "Benchmarked Gaussian (PSNR 36.46 dB, SSIM 0.9615) vs Median (PSNR 34.64 dB, SSIM 0.9323), CNR 1.94, plus preliminary contour-based stenosis exploration."
+      "stack": ["Python", "OpenCV", "NumPy", "scikit-image", "Matplotlib", "Tkinter", "Edge Detection"],
+      "highlights": "Evaluated Gaussian and median denoising across 84 ultrasound images (CV) using PSNR, SSIM, and CNR (reference scan: Gaussian 36.46 dB / 0.9615 vs Median 34.64 dB / 0.9323, CNR 1.94) plus edge detection."
     },
     {
       "id": "heartnova-arduino",
-      "title": "HeartNova (Heart Rate & SpO2 Anomaly Detection)",
+      "title": "HeartNova — Heart Rate & SpO2 Monitor",
       "domain": "Embedded Instrumentation",
-      "stack": ["Arduino UNO", "Embedded C/C++", "MAX30102", "I2C LCD", "Bluetooth HC-05"],
-      "highlights": "INTeK PS2 team project (2024–2025) with live BPM/SpO2 readout, Bluetooth transmission, LED/buzzer anomaly alerts, prototype photo, and PDF report."
+      "stack": ["Arduino Uno / Uno R4", "Embedded C/C++", "MAX30102", "I2C LCD", "Bluetooth HC-05"],
+      "highlights": "INTeK PS2 team prototype (2024–2025) with live BPM/SpO2 readout, Bluetooth telemetry, and LED/buzzer bradycardia/tachycardia/hypoxia alerts."
     },
     {
       "id": "mediagent-llm",
-      "title": "MediAgent (Multi-Agent Biomedical Assistant)",
-      "domain": "Biomedical AI / Multi-Agent LLM",
+      "title": "MediAgent — Multi-Agent Biomedical Assistant",
+      "domain": "Biomedical AI",
       "stack": ["Python 3.11", "Streamlit", "LangChain", "Groq API (LLaMA 3.3)"],
       "highlights": "Three collaborating agents for symptom analysis, medical retrieval, and structured health guidance."
     },
     {
       "id": "medimaint-web",
-      "title": "MediMaint (Hospital Equipment Maintenance)",
+      "title": "MediMaint — Hospital Equipment Maintenance App",
       "domain": "Clinical Engineering Web",
       "stack": ["HTML5", "CSS3", "JavaScript"],
-      "highlights": "Hospital preventive maintenance scheduling across 6 clinical departments with rule-based risk heuristics on simulated data."
+      "highlights": "Preventive maintenance tracking across 6 hospital departments with overdue alerts and rule-based failure risk scoring."
     },
     {
       "id": "diabetes-matlab-svm",
       "title": "Diabetes Prediction Application (MATLAB + SVM)",
       "domain": "Medical ML",
       "stack": ["MATLAB", "App Designer", "SVM", "Pima Indians Diabetes Dataset"],
-      "highlights": "INTeK PS1 team project (2024–2025) with interactive App Designer GUI and PDF report."
-    },
-    {
-      "id": "suture-ai",
-      "title": "SutureAI — Wound Detection & Planning",
-      "domain": "Medical Imaging / Deep Learning (README Summary)",
-      "stack": ["Encoder-Decoder", "CNN", "GRU", "LSTM", "Transformer"],
-      "highlights": "README summary notes 7 DL models compared on synthetic demo data (best F1: 83.2%); source code not yet published."
-    },
-    {
-      "id": "surgical-jetson",
-      "title": "Surgical Instrument Segmentation (Jetson Nano)",
-      "domain": "Edge Medical AI (README Summary)",
-      "stack": ["Lightweight Neural Networks", "NVIDIA Jetson Nano", "Endoscopic Imaging"],
-      "highlights": "Brief README concept summary targeting endoscopic segmentation on Jetson Nano; code not yet uploaded."
+      "highlights": "INTeK PS1 team project (2024–2025) with interactive MATLAB App Designer interface and binary SVM classifier."
     }
   ],
   "verified_skills": {
-    "ai_ml_imaging": ["Python", "XGBoost", "SVM", "YOLOv11", "OpenCV", "scikit-image", "MediaPipe FaceMesh", "LangChain", "Groq API (LLaMA 3.3)", "PSNR/SSIM/CNR"],
-    "signal_processing": ["EOG Biosignals", "Ag/AgCl Electrodes", "AD620AN Instrumentation Amplifier", "Analog/Digital Filtering", "PhysioNet Time-Series", "EDAN Ethernet Acquisition", "MAX30102 PPG"],
-    "embedded_systems": ["STM32F429I-DISC1", "STM32CubeMX", "STM32CubeIDE", "Embedded C/C++", "USB HID", "Raspberry Pi 5", "NVIDIA Jetson Nano", "Arduino UNO", "I2C", "UART", "HC-05 Bluetooth", "HC-SR04", "ADXL345"],
-    "scientific_web": ["MATLAB", "MATLAB App Designer", "NumPy", "Matplotlib", "Tkinter", "Streamlit", "HTML5", "CSS3", "JavaScript"]
-  },
-  "pending_fields": [
-    "Extended biography, availability dates, spoken languages",
-    "Exact diploma title, start/graduation dates, GPA, coursework list",
-    "Achievements, awards, certifications, publications",
-    "Direct email address, downloadable CV PDF, ORCID, canonical LinkedIn URL confirmation"
-  ]
+    "medical_imaging_cv": ["Medical image preprocessing", "Filtering & denoising", "Semantic segmentation", "PSNR/SSIM/CNR", "OpenCV", "NumPy", "Matplotlib", "scikit-image", "YOLOv11", "MediaPipe FaceMesh"],
+    "deep_learning_ml": ["PyTorch", "Torchvision", "CNNs", "Encoder-Decoder", "Transformer", "LWANet", "DeepLabV3+", "SegFormer", "Scikit-learn", "XGBoost", "SVM", "Fuzzy logic", "Genetic algorithms", "LangChain"],
+    "signal_processing": ["Signal filtering", "Noise reduction", "Statistical analysis", "Feature extraction", "EOG (Ag/AgCl, AD620AN, AD8232)", "MAX30102 PPG", "EDAN Ethernet acquisition"],
+    "programming_computing": ["Python", "C/C++", "MATLAB & App Designer", "JavaScript", "Streamlit", "Django", "SQLite", "Linux", "Git", "ONNX", "TensorRT"],
+    "embedded_systems": ["STM32F429I-DISC1", "STM32CubeMX/CubeIDE/CubeMonitor", "NVIDIA Jetson Nano", "Raspberry Pi 5", "Arduino Uno / Uno R4", "I2C", "UART", "Bluetooth HC-05"],
+    "simulation_automation": ["Multisim", "ISIS", "PSIM", "ModelSim", "TIA Portal", "ISO 13485 & ISO 14971"]
+  }
 }

@@ -1,6 +1,12 @@
 import type { TimedViseme } from '../scene/avatar/neural-aura/speechArticulation';
 import type { AssistantActionHint, BackendHealthInfo } from '../store/useExperienceStore';
 
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
 export interface HistoryTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -33,12 +39,40 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+function delayWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function isTransientWakeupStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
 /**
- * Checks FastAPI `/api/health` (proxied cleanly by Vite in dev) without exposing any secrets.
+ * Checks FastAPI `/api/health` (supporting both local Vite proxy and production `VITE_API_BASE_URL`)
+ * without exposing any secrets. Also acts as a gentle cold-start warm-up ping on page mount.
  */
 export async function fetchAssistantHealth(): Promise<BackendHealthInfo> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 30_000);
   try {
-    const res = await fetch('/api/health', { cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/health'), {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
     if (!res.ok) {
       return {
         online: false,
@@ -74,12 +108,15 @@ export async function fetchAssistantHealth(): Promise<BackendHealthInfo> {
       ttsVoice: '',
       knowledgeLoaded: false,
     };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 
 /**
- * Streams a real multi-turn grounded response from FastAPI `POST /api/chat` over SSE.
- * Handles chunk boundary splits, AbortError interruption, empty response detection, and backend errors.
+ * Streams a grounded multi-turn response from FastAPI `POST /api/chat` over SSE.
+ * Includes automatic single retry for Render free-tier cold-start wake-ups (502/503/504 or transient network drop),
+ * clean AbortError interruption, empty response detection, and safe user-facing errors.
  */
 export async function streamAssistantChat({
   message,
@@ -89,25 +126,50 @@ export async function streamAssistantChat({
   onToken,
   onAction,
 }: StreamChatParams): Promise<{ fullText: string; provider: string; fallback: boolean }> {
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, history }),
-    signal,
-  });
+  let res: Response | null = null;
+  const maxAttempts = 2;
 
-  if (!res.ok) {
-    let detail = `Assistant API returned HTTP ${res.status}.`;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const errJson = (await res.json()) as { detail?: string };
-      if (errJson.detail) detail = errJson.detail;
-    } catch {
-      // Keep default status error
+      res = await fetch(apiUrl('/api/chat'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ message, history }),
+        signal,
+      });
+
+      if (res.ok) break;
+
+      if (attempt < maxAttempts && isTransientWakeupStatus(res.status)) {
+        await delayWithAbort(2200, signal);
+        continue;
+      }
+
+      if (res.status === 429) {
+        throw new Error('Too many requests right now. Please wait a few seconds and try again.');
+      }
+
+      let detail = `Assistant API returned HTTP ${res.status}.`;
+      try {
+        const errJson = (await res.json()) as { detail?: string };
+        if (errJson.detail) detail = errJson.detail;
+      } catch {
+        // Keep default sanitized status error
+      }
+      throw new Error(detail);
+    } catch (err) {
+      if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        throw err;
+      }
+      if (attempt < maxAttempts && err instanceof TypeError) {
+        await delayWithAbort(2200, signal);
+        continue;
+      }
+      throw err;
     }
-    throw new Error(detail);
   }
 
-  if (!res.body) {
+  if (!res || !res.body) {
     throw new Error('Assistant API did not return a readable stream.');
   }
 
@@ -186,7 +248,7 @@ export async function synthesizeFemaleVoice(
   signal?: AbortSignal,
 ): Promise<SynthesizedSpeechPayload> {
   try {
-    const timedRes = await fetch('/api/tts-timed', {
+    const timedRes = await fetch(apiUrl('/api/tts-timed'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
@@ -219,7 +281,7 @@ export async function synthesizeFemaleVoice(
     // Fall through cleanly to raw `/api/tts` binary endpoint
   }
 
-  const res = await fetch('/api/tts', {
+  const res = await fetch(apiUrl('/api/tts'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
