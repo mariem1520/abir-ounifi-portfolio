@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useExperienceStore } from '../../../store/useExperienceStore';
-import { evaluateSpeechArticulationTargets } from './speechArticulation';
+import { neuralAuraAnimator } from './neuralAuraAnimator';
 import { useNeuralAuraData, useNeuralAuraSpeechMorphs } from './useNeuralAuraData';
 
 function unpackSparseMorph(sparse: number[] | undefined, vertexCount: number): Float32Array {
@@ -347,31 +347,10 @@ export function NeuralAuraCanvas2DFallback() {
     const vRimArr = new Float32Array(vCount);
     const vPulseArr = new Float32Array(vCount);
 
-    // Smooth animation state identical to PrototypeNeuralAura
+    // Loop timing state (all orientation, framing, visemes & blinking driven by unified neuralAuraAnimator!)
     let rafId = 0;
     let lastTime = performance.now();
     let elapsed = 0;
-    let listenBlend = 0;
-    let thinkBlend = 0;
-    let speakBlend = 0;
-    let errorBlend = 0;
-    let speakHold = 0;
-    let speakFocus = 0;
-    let phraseEnergy = 0;
-    let motionPhase = 0;
-    let curYaw = window.innerWidth >= 1024 ? 1.06 : 0.78;
-    let curPitch = 0;
-    let curRoll = 0;
-    let curRootX = 0;
-    let curRootY = 0.24;
-    let curScale = 0.95;
-    let smoothOpen = 0;
-    let smoothRound = 0;
-    let smoothSpread = 0;
-    let smoothClose = 0;
-    let smoothEnergy = 0;
-    let blinkTimer = 2.8;
-    let blinkProg = 0;
     let tabVisible = document.visibilityState !== 'hidden';
 
     // Pre-baked offscreen nebula canvas (regenerated only on resize/breakpoint change -> ~2x FPS!)
@@ -472,121 +451,78 @@ export function NeuralAuraCanvas2DFallback() {
       lastTime = now;
       elapsed += dt;
 
-      const { assistantState, pointer, reducedMotion, qualityTier } = useExperienceStore.getState();
+      const { assistantState, pointer, reducedMotion, qualityTier, mobilePanelOpen } =
+        useExperienceStore.getState();
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
-      const isDesktop = w >= 1024;
-      const t = reducedMotion ? elapsed * 0.15 : elapsed;
-
-      const damp = (cur: number, dst: number, rate: number) =>
-        cur + (dst - cur) * (1 - Math.exp(-dt * rate));
-
-      listenBlend = damp(listenBlend, assistantState === 'listening' ? 1 : 0, 4.6);
-      thinkBlend = damp(thinkBlend, assistantState === 'thinking' ? 1 : 0, 4.0);
-      speakBlend = damp(speakBlend, assistantState === 'speaking' ? 1 : 0, 6.2);
-      errorBlend = damp(errorBlend, assistantState === 'error' ? 1 : 0, 4.5);
-
-      if (assistantState === 'speaking') {
-        speakHold = 0.42;
-      } else if (speakHold > 0) {
-        speakHold = Math.max(0, speakHold - dt);
-      }
-      const speakingEngaged = assistantState === 'speaking' || speakHold > 0;
-      speakFocus = damp(speakFocus, speakingEngaged ? 1 : 0, speakingEngaged ? 2.6 : 1.65);
-
-      const targetVis = evaluateSpeechArticulationTargets(speakBlend, listenBlend, elapsed);
-      const smoothVis = (cur: number, dst: number) => damp(cur, dst, dst > cur ? 17.0 : 11.5);
-      const mScale = reducedMotion ? 0.35 : 1.0;
-      smoothOpen = smoothVis(smoothOpen, targetVis.open * mScale);
-      smoothRound = smoothVis(smoothRound, targetVis.round * mScale);
-      smoothSpread = smoothVis(smoothSpread, targetVis.spread * mScale);
-      smoothClose = smoothVis(smoothClose, targetVis.closed * mScale);
-      smoothEnergy = smoothVis(smoothEnergy, targetVis.energy);
-
-      const instDrive = speakBlend * Math.min(1, smoothEnergy * 0.95 + (smoothOpen + smoothRound + smoothSpread) * 0.38);
-      phraseEnergy = damp(phraseEnergy, instDrive, instDrive > phraseEnergy ? 7.5 : 3.2);
-      if (!reducedMotion) {
-        motionPhase += dt * (1.0 + speakBlend * (0.75 + phraseEnergy * 1.45) + thinkBlend * 0.55);
-      }
 
       // Exact Three.js PerspectiveCamera(38, w/h) viewport dimensions at z=0
       const viewportH = 2 * CAM_Z * FOV_TAN;
       const viewportW = viewportH * (w / h);
       const focalPx = h / (2 * FOV_TAN);
 
-      const targetX = isDesktop ? -viewportW * 0.272 : 0.02;
-      const targetY = isDesktop ? 0.24 : 0.30;
-      const baseScale = isDesktop
-        ? Math.min(viewportH * 0.288, viewportW * 0.168)
-        : Math.min(viewportH * 0.256, viewportW * 0.378);
+      // Single coordinated presenter animation step (100% identical math to WebGL 2!)
+      const f = neuralAuraAnimator.step({
+        dt,
+        elapsed,
+        width: w,
+        height: h,
+        viewportWidth: viewportW,
+        viewportHeight: viewportH,
+        assistantState,
+        pointerX: pointer.x,
+        pointerY: pointer.y,
+        reducedMotion,
+        mobilePanelOpen,
+      });
 
-      const floatY = reducedMotion
-        ? 0
-        : Math.sin(elapsed * 1.04) * 0.034 +
-          speakFocus * (0.02 + Math.sin(motionPhase * 1.35) * 0.014 * phraseEnergy);
-      const speakScaleLift = reducedMotion ? 1 : 1 + speakFocus * (0.012 + phraseEnergy * 0.014);
+      const isDesktop = f.isSplitLayout;
+      const t = f.timeVal;
+      const listenBlend = f.listen;
+      const thinkBlend = f.think;
+      const speakBlend = f.speak;
+      const activeSpeak = f.activeSpeak;
+      const errorBlend = f.error;
+      const frontBlend = f.frontBlend;
+      const smoothOpen = f.visemeOpen;
+      const smoothRound = f.visemeRound;
+      const smoothSpread = f.visemeSpread;
+      const smoothClose = f.visemeClose;
+      const smoothEnergy = f.visualEnergy;
+      const filamentEnergy = f.filamentEnergy;
+      const blinkAmount = f.blinkAmount;
+      const blinkScale = f.blinkScale;
+      const curRootX = f.rootX;
+      const curRootY = f.rootY;
+      const curScale = f.scale;
+      const curYaw = f.yaw;
+      const curPitch = f.pitch;
+      const curRoll = f.roll;
 
-      if (elapsed < 0.08) {
-        curRootX = targetX;
-        curRootY = targetY;
-        curScale = baseScale;
-      } else {
-        curRootX = damp(curRootX, targetX, 4.8);
-        curRootY = damp(curRootY, targetY + floatY, 4.8);
-        curScale = damp(curScale, baseScale * speakScaleLift, 4.5);
-      }
-
-      // Exact same sculptural 3/4 resting poise -> smooth front-facing camera turn on SPEAKING
-      const restYaw = isDesktop ? 1.06 : 0.78;
-      const frontYaw = Math.atan2(-targetX, CAM_Z);
-      const listenYaw = restYaw + (frontYaw - restYaw) * 0.34;
-      const thinkYaw = restYaw + 0.07;
-
-      let baseYaw = restYaw;
-      baseYaw = baseYaw + (listenYaw - baseYaw) * listenBlend;
-      baseYaw = baseYaw + (thinkYaw - baseYaw) * (thinkBlend * (1 - speakFocus));
-      baseYaw = baseYaw + (frontYaw - baseYaw) * speakFocus;
-
-      const idleY = reducedMotion ? 0 : Math.sin(elapsed * 0.42) * 0.048 * (1 - speakFocus * 0.65);
-      const idleX = reducedMotion ? 0 : Math.cos(elapsed * 0.34) * 0.016 * (1 - speakFocus * 0.5);
-      const speakAmp = reducedMotion ? 0 : speakBlend * (0.28 + phraseEnergy * 0.72);
-      const speakYawMicro =
-        speakAmp * (Math.sin(motionPhase * 1.15) * 0.032 + Math.sin(motionPhase * 2.15 + 1.1) * 0.014);
-      const speakPitchMicro =
-        speakAmp * (Math.sin(motionPhase * 1.75) * 0.026 + (phraseEnergy - 0.32) * 0.042);
-      const speakRollMicro =
-        speakAmp * (Math.cos(motionPhase * 0.92 + 0.4) * 0.024 + Math.sin(motionPhase * 1.65) * 0.01);
-
-      const pYawW = 0.26 + (0.1 - 0.26) * speakFocus;
-      const pPitchW = 0.14 + (0.07 - 0.14) * speakFocus;
-      const frontPitch = (isDesktop ? 0.035 : 0.02) * speakFocus;
-
-      const targetYaw = baseYaw + (reducedMotion ? 0 : pointer.x * pYawW + idleY) + speakYawMicro;
-      const targetPitch =
-        frontPitch +
-        (reducedMotion ? 0 : -pointer.y * pPitchW + idleX) +
-        listenBlend * 0.045 -
-        thinkBlend * 0.025 +
-        speakPitchMicro;
-      const targetRoll =
-        (reducedMotion ? 0 : thinkBlend * (0.042 + Math.sin(elapsed * 0.85) * 0.014) - listenBlend * 0.018) +
-        speakRollMicro;
-
-      curYaw = damp(curYaw, targetYaw, speakingEngaged ? 2.8 : 2.1);
-      curPitch = damp(curPitch, targetPitch, speakingEngaged ? 3.4 : 2.8);
-      curRoll = damp(curRoll, targetRoll, 2.8);
-
-      // Expose identical motion telemetry for automated QA
+      // Expose identical coordinated motion & articulation telemetry for automated QA
       (window as unknown as Record<string, unknown>).__p4Motion = {
         state: assistantState,
         yaw: Number(curYaw.toFixed(3)),
+        yawDeg: Number(((curYaw * 180) / Math.PI).toFixed(2)),
         pitch: Number(curPitch.toFixed(3)),
         roll: Number(curRoll.toFixed(3)),
-        restYaw: Number(restYaw.toFixed(3)),
-        frontYaw: Number(frontYaw.toFixed(3)),
-        speakFocus: Number(speakFocus.toFixed(3)),
-        phraseEnergy: Number(phraseEnergy.toFixed(3)),
+        restYaw: Number(f.restYaw.toFixed(3)),
+        frontYaw: Number(f.frontYaw.toFixed(3)),
+        presenterYaw: Number(f.presenterYaw.toFixed(3)),
+        frontBlend: Number(frontBlend.toFixed(3)),
+        speakFocus: Number(f.speakFocus.toFixed(3)),
+        rootX: Number(curRootX.toFixed(3)),
+        rootY: Number(curRootY.toFixed(3)),
+        scale: Number(curScale.toFixed(3)),
+        phraseEnergy: Number(f.phraseEnergy.toFixed(3)),
+        viseme: f.viseme,
+        mouthSyncMode: f.mouthSyncMode,
         visemeOpen: Number(smoothOpen.toFixed(3)),
+        visemeRound: Number(smoothRound.toFixed(3)),
+        visemeSpread: Number(smoothSpread.toFixed(3)),
+        jawOpen: Number(f.jawOpen.toFixed(3)),
+        blink: Number(blinkAmount.toFixed(3)),
+        eyeGazeX: Number(f.eyeGazeX.toFixed(4)),
         renderer: 'canvas2d-fallback',
       };
 
@@ -725,62 +661,62 @@ export function NeuralAuraCanvas2DFallback() {
       }
 
       // =========================================================================
-      // LAYER 2: 3D Tilted Undulating Acoustic Aura Rings + Cognitive Cortex Glow
-      //          (Exact 3D rotation & wave displacement from NeuralAuraStateField!)
+      // LAYER 2: Restrained Rear-Plane Ambient Halo + Cognitive Cortex Glow
+      //          (Matches NeuralAuraStateField: strictly behind cranium, zero crossing loops!)
       // =========================================================================
-      const ringRadii = [1.34, 1.62, 1.92];
+      const ringRadii = [1.22, 1.44, 1.66];
       const auraPxScale = (curScale * focalPx) / CAM_Z;
       const ringSegs = 56;
 
       for (let idx = 0; idx < 3; idx++) {
-        const idleBase = idx === 0 ? 0.05 : 0.015;
+        const idleBase = idx === 0 ? 0.032 : 0.012;
         const activeBoost =
-          listenBlend * (0.40 - idx * 0.08) +
-          thinkBlend * (0.38 - idx * 0.06) +
-          speakBlend * (0.44 - idx * 0.09) +
-          errorBlend * (0.38 - idx * 0.08);
-        const op = Math.min(0.54, idleBase + activeBoost);
-        if (op < 0.02) continue;
+          listenBlend * (0.16 - idx * 0.04) +
+          thinkBlend * (0.13 - idx * 0.03) +
+          activeSpeak * (0.085 - idx * 0.025) +
+          errorBlend * (0.14 - idx * 0.03);
+        const op = Math.min(0.22, idleBase + activeBoost);
+        if (op < 0.018) continue;
 
-        const spin = reducedMotion ? 0 : 0.10 + thinkBlend * 0.44 + listenBlend * 0.16;
-        const rxA = 0.28 + idx * 0.36 + Math.sin(t * 0.34 + idx) * (0.12 + thinkBlend * 0.24);
-        const ryA = -0.24 + idx * 0.40 + t * spin * (idx % 2 === 0 ? 1 : -1);
+        const rxA = reducedMotion ? 0 : Math.sin(t * 0.24 + idx) * 0.05;
+        const ryA = reducedMotion ? 0 : Math.cos(t * 0.20 + idx * 1.3) * 0.06;
         const crX = Math.cos(rxA);
         const srX = Math.sin(rxA);
         const crY = Math.cos(ryA);
         const srY = Math.sin(ryA);
-        const pull = listenBlend * (0.24 + smoothEnergy * 0.14 + 0.08 * Math.sin(t * 3.1 - idx * 1.2));
-        const speakDisp = speakBlend * (0.04 + smoothEnergy * 0.075) * (1 - idx * 0.16);
+        const pull = listenBlend * (0.14 + filamentEnergy * 0.08 + 0.04 * Math.sin(t * 2.6 - idx * 1.1));
+        const speakDisp = activeSpeak * (0.014 + filamentEnergy * 0.024) * (1 - idx * 0.18);
         const baseR = ringRadii[idx];
+        const rearZ = -0.68 - idx * 0.14;
 
         ctx.globalAlpha = op;
-        ctx.lineWidth = idx === 0 ? 1.05 : 0.8;
+        ctx.lineWidth = idx === 0 ? 0.95 : 0.75;
         ctx.strokeStyle =
           errorBlend > 0.5
-            ? 'rgba(250, 112, 118, 0.82)'
+            ? 'rgba(250, 112, 118, 0.72)'
             : thinkBlend > 0.45 && idx === 1
-              ? 'rgba(255, 184, 61, 0.72)'
-              : speakBlend > 0.35 && idx === 0
-                ? 'rgba(130, 224, 255, 0.78)'
-                : 'rgba(34, 198, 255, 0.68)';
+              ? 'rgba(255, 184, 61, 0.62)'
+              : activeSpeak > 0.35 && idx === 0
+                ? 'rgba(130, 224, 255, 0.65)'
+                : 'rgba(34, 198, 255, 0.58)';
         ctx.beginPath();
         for (let k = 0; k <= ringSegs; k++) {
           const a = (k / ringSegs) * Math.PI * 2;
           const wave =
-            Math.sin(a * 6 + t * 7.2 + idx * 1.6) * 0.55 +
-            Math.cos(a * 11 - t * 9.4) * 0.30 +
-            Math.sin(a * 3 + t * 4.2) * 0.15;
-          const rMod = (1 - pull) * (1 + wave * speakDisp) * (1 + Math.sin(a * 8 + t * 3.8 + idx * 2) * thinkBlend * 0.035);
+            Math.sin(a * 5 + t * 4.2 + idx * 1.4) * 0.55 +
+            Math.cos(a * 8 - t * 5.6) * 0.30 +
+            Math.sin(a * 3 + t * 2.8) * 0.15;
+          const rMod = (1 - pull) * (1 + wave * speakDisp) * (1 + Math.sin(a * 6 + t * 2.4 + idx * 1.8) * thinkBlend * 0.018);
           const px0 = Math.cos(a) * baseR * rMod;
-          const py0 = Math.sin(a) * baseR * 1.05 * rMod;
-          const pz0 = Math.sin(a * 5 - t * 5 + idx) * speakBlend * 0.055;
+          const py0 = Math.sin(a) * baseR * 1.04 * rMod;
+          const pz0 = rearZ;
 
           const ry1 = py0 * crX - pz0 * srX;
           const rz1 = py0 * srX + pz0 * crX;
           const rx2 = px0 * crY + rz1 * srY;
           const rz2 = -px0 * srY + rz1 * crY;
 
-          const [sx, sy] = projectRoot(rx2, ry1 - 0.16, rz2);
+          const [sx, sy] = projectRoot(rx2, ry1 - 0.14, rz2);
           if (k === 0) ctx.moveTo(sx, sy);
           else ctx.lineTo(sx, sy);
         }
@@ -788,26 +724,27 @@ export function NeuralAuraCanvas2DFallback() {
       }
 
       // Cognitive Cortex Halo tucked inside upper cranium (radiant golden-amber in THINKING!)
-      const [cGx, cGy] = projectRoot(0.08, 0.28, -0.05);
-      const cPulse = reducedMotion ? 1 : 0.9 + 0.1 * Math.sin(t * (1.8 + thinkBlend * 3.8));
-      const cOp = Math.max(0.06, (0.18 + thinkBlend * 0.34 + speakBlend * 0.10 - listenBlend * 0.08) * cPulse);
-      const cSz = (0.78 + thinkBlend * 0.34) * auraPxScale * cPulse;
+      const [cGx, cGy] = projectRoot(0.06, 0.28, -0.25);
+      const cPulse = reducedMotion ? 1 : 0.92 + 0.08 * Math.sin(t * (1.6 + thinkBlend * 3.0));
+      const cOp = Math.max(0.04, (0.14 + thinkBlend * 0.26 + activeSpeak * 0.04 - listenBlend * 0.06) * cPulse);
+      const cSz = (0.72 + thinkBlend * 0.28) * auraPxScale * cPulse;
       ctx.globalAlpha = clamp01(cOp);
       ctx.drawImage(errorBlend > 0.5 ? stamps.bokehCoral : stamps.cortexGlow, cGx - cSz * 0.5, cGy - cSz * 0.5, cSz, cSz);
 
       if (vCount === 0) return;
 
       // =========================================================================
-      // LAYER 3: 44 Organic Flowing Cubic-Bezier Posterior Filaments (Exact P4_STREAM_VERT!)
+      // LAYER 3: 44 Calm Organic Posterior Neural Filaments (Exact P4_STREAM_VERT!)
       // =========================================================================
-      const streamSpeed = 0.95 + thinkBlend * 1.35 + speakBlend * (0.95 + smoothEnergy * 1.95);
-      const streamAmp = 0.12 + speakBlend * (0.055 + smoothEnergy * 0.135);
-      const photonSpeed = 2.3 + thinkBlend * 3.8 + speakBlend * (2.1 + smoothEnergy * 3.8);
+      const streamSpeed = 0.86 + thinkBlend * 0.65 + activeSpeak * (0.34 + filamentEnergy * 0.55);
+      const streamAmp = 0.072 + activeSpeak * (0.016 + filamentEnergy * 0.036);
+      const photonSpeed = 2.0 + thinkBlend * 2.6 + activeSpeak * (1.1 + filamentEnergy * 1.8);
+      const streamFrontCalm = 1 - frontBlend * 0.17;
 
       for (let st = 0; st < strands.length; st++) {
         const strand = strands[st];
         const isAmber = strand.isAmber && listenBlend < 0.55;
-        const f = strand.strandF;
+        const sf = strand.strandF;
         const pts = strand.pts;
 
         // First sample head-transformed points along this bezier curve
@@ -817,30 +754,33 @@ export function NeuralAuraCanvas2DFallback() {
           const along = k / segsPerStrand;
           const tail = Math.pow(Math.max(along, 0.0001), 1.65);
           const swayY =
-            (Math.sin(t * streamSpeed - along * 5.2 + f * 6.2831) * 0.72 +
-              Math.sin(t * streamSpeed * 1.65 - along * 9.5 + f * 13.4) * 0.28) *
+            (Math.sin(t * streamSpeed - along * 4.8 + sf * 6.2831) * 0.74 +
+              Math.sin(t * streamSpeed * 1.55 - along * 8.6 + sf * 13.4) * 0.26) *
             streamAmp *
             tail;
           const swayZ =
-            (Math.cos(t * streamSpeed * 0.76 - along * 4.4 + f * 8.4) * 0.75 +
-              Math.cos(t * streamSpeed * 1.35 - along * 8.1 + f * 4.9) * 0.25) *
-            (0.095 + speakBlend * smoothEnergy * 0.055) *
+            (Math.cos(t * streamSpeed * 0.72 - along * 4.2 + sf * 8.4) * 0.76 +
+              Math.cos(t * streamSpeed * 1.25 - along * 7.6 + sf * 4.9) * 0.24) *
+            (0.055 + activeSpeak * filamentEnergy * 0.022) *
             tail;
 
           const base = pts[k];
-          const px = base[0] + swayZ * 0.68;
+          const px = base[0] + swayZ * 0.58;
           const py = base[1] + swayY;
-          const pz = base[2] + listenBlend * (0.36 + smoothEnergy * 0.24) * tail;
+          const pz = Math.min(base[2] + listenBlend * (0.16 + filamentEnergy * 0.10) * tail, -0.18);
           const [sx, sy] = projectHead(px, py, pz);
           sxArr.push(sx);
           syArr.push(sy);
         }
 
         const pulse = Math.pow(
-          Math.max(smoothstep(0.38, 1.0, Math.sin(4.5 - t * photonSpeed + f * 16.0)), 0.0001),
-          1.35,
+          Math.max(smoothstep(0.42, 1.0, Math.sin(4.5 - t * photonSpeed + sf * 16.0)), 0.0001),
+          1.4,
         );
-        const alphaBase = (0.44 + pulse * 0.52) * (1 + thinkBlend * 0.24 + speakBlend * (0.14 + smoothEnergy * 0.30));
+        const alphaBase =
+          (0.42 + pulse * 0.48) *
+          (1 + thinkBlend * 0.18 + activeSpeak * (0.05 + filamentEnergy * 0.16)) *
+          streamFrontCalm;
 
         const grad = ctx.createLinearGradient(sxArr[0], syArr[0], sxArr[segsPerStrand], syArr[segsPerStrand]);
         if (errorBlend > 0.5) {
@@ -873,14 +813,31 @@ export function NeuralAuraCanvas2DFallback() {
       // LAYER 4: Project ALL Surface Vertices with Breathing + CC0 Viseme Morphs
       // =========================================================================
       const listenTighten = listenBlend * (0.022 + smoothEnergy * 0.018);
-      const thinkTime = t * (1.7 + thinkBlend * 3.8 + speakBlend * smoothEnergy * 1.4);
+      const thinkTime = t * (1.7 + thinkBlend * 3.8 + activeSpeak * smoothEnergy * 1.4);
       const vocalTime = t * (3.2 + smoothEnergy * 4.4);
-      const hasMorphs = speakBlend > 0.004;
+      const hasMorphs = activeSpeak > 0.004;
 
       for (let i = 0; i < vCount; i++) {
-        let px = positions[i * 3];
-        let py = positions[i * 3 + 1];
-        let pz = positions[i * 3 + 2];
+        const restX = positions[i * 3];
+        const restY = positions[i * 3 + 1];
+        const restZ = positions[i * 3 + 2];
+        let px = restX;
+        let py = restY;
+        let pz = restZ;
+
+        // Matching natural upper-eyelid blink dip on existing wireframe vertices
+        if (blinkAmount > 0.01 && restZ > 0.56 && restY > -0.022 && restY < 0.075) {
+          const dEyeL = Math.hypot((restX + 0.2745) / 0.155, (restY + 0.0164) / 0.088);
+          const dEyeR = Math.hypot((restX - 0.2720) / 0.155, (restY + 0.0168) / 0.088);
+          const eyeDist = Math.min(dEyeL, dEyeR);
+          if (eyeDist < 0.95) {
+            const eyeUpper =
+              smoothstep(0.95, 0.30, eyeDist) *
+              smoothstep(-0.022, 0.055, restY) *
+              smoothstep(0.56, 0.67, restZ);
+            py -= eyeUpper * blinkAmount * 0.036;
+          }
+        }
 
         const breathe = Math.sin(t * 1.1 + py * 1.9) * 0.0055;
         const invLen = 1 / Math.max(0.01, Math.hypot(px, py * 0.45, pz + 0.001));
@@ -904,24 +861,25 @@ export function NeuralAuraCanvas2DFallback() {
 
         if (hasMorphs) {
           const idx3 = i * 3;
-          px +=
-            (surfOpen[idx3] * smoothOpen +
-              surfRound[idx3] * smoothRound +
-              surfSpread[idx3] * smoothSpread +
-              surfClose[idx3] * smoothClose) *
-            speakBlend;
-          py +=
-            (surfOpen[idx3 + 1] * smoothOpen +
-              surfRound[idx3 + 1] * smoothRound +
-              surfSpread[idx3 + 1] * smoothSpread +
-              surfClose[idx3 + 1] * smoothClose) *
-            speakBlend;
-          pz +=
-            (surfOpen[idx3 + 2] * smoothOpen +
-              surfRound[idx3 + 2] * smoothRound +
-              surfSpread[idx3 + 2] * smoothSpread +
-              surfClose[idx3 + 2] * smoothClose) *
-            speakBlend;
+          const dx =
+            surfOpen[idx3] * smoothOpen +
+            surfRound[idx3] * smoothRound +
+            surfSpread[idx3] * smoothSpread +
+            surfClose[idx3] * smoothClose;
+          let dy =
+            surfOpen[idx3 + 1] * smoothOpen +
+            surfRound[idx3 + 1] * smoothRound +
+            surfSpread[idx3 + 1] * smoothSpread +
+            surfClose[idx3 + 1] * smoothClose;
+          if (dy > 0) dy *= 0.54;
+          const dz =
+            surfOpen[idx3 + 2] * smoothOpen +
+            surfRound[idx3 + 2] * smoothRound +
+            surfSpread[idx3 + 2] * smoothSpread +
+            surfClose[idx3 + 2] * smoothClose;
+          px += dx * activeSpeak;
+          py += dy * activeSpeak;
+          pz += dz * activeSpeak;
         }
 
         const [sx, sy, rz] = projectHead(px, py, pz);
@@ -982,22 +940,24 @@ export function NeuralAuraCanvas2DFallback() {
         ctx.stroke();
       };
 
-      const stateBoost = 1 + listenBlend * 0.18 + thinkBlend * 0.20 + speakBlend * (0.12 + smoothEnergy * 0.22);
+      // Steady single-agent luminance (no whole-head brightness surge when SPEAKING starts!)
+      const stateBoost = 1 + listenBlend * 0.12 + thinkBlend * 0.14 + activeSpeak * 0.04;
+      const rearStackKeep = 1 - frontBlend * 0.62;
       ctx.globalAlpha = 1;
 
       if (errorBlend > 0.5) {
-        drawEdgePass(`rgba(220, 68, 86, ${clamp01(0.22 * stateBoost)})`, 0.75, (_a, _b, lf) => lf <= 0.45);
+        drawEdgePass(`rgba(220, 68, 86, ${clamp01(0.22 * stateBoost * rearStackKeep)})`, 0.75, (_a, _b, lf) => lf <= 0.45);
         drawEdgePass(`rgba(251, 113, 133, ${clamp01(0.48 * stateBoost)})`, 0.95, (_a, _b, lf) => lf > 0.45);
       } else {
-        // Pass 1: Rear Cranium, Ears & Collarbone Dissolving Sapphire-Violet Web
+        // Pass 1: Rear Cranium, Ears & Collarbone Dissolving Sapphire-Violet Web (fades smoothly behind frontal face!)
         drawEdgePass(
-          `rgba(56, 76, 224, ${clamp01(0.18 * stateBoost)})`,
+          `rgba(56, 76, 224, ${clamp01(0.18 * stateBoost * rearStackKeep)})`,
           0.75,
           (_a, _b, lf, diss) => lf < 0.46 || diss > 0.55,
         );
         // Pass 2: Mid-Head Electric Sapphire-Blue Lattice (temples, cheeks, ears)
         drawEdgePass(
-          `rgba(16, 138, 248, ${clamp01(0.30 * stateBoost)})`,
+          `rgba(16, 138, 248, ${clamp01(0.28 * stateBoost * (1 - frontBlend * 0.18))})`,
           0.85,
           (_a, _b, lf, diss) => lf >= 0.42 && lf < 0.74 && diss <= 0.62,
         );
@@ -1029,9 +989,27 @@ export function NeuralAuraCanvas2DFallback() {
           0.98,
           (a, b, _lf, _diss, _sal, _rim, ctxW) => ctxW > 0.48 && (vPulseArr[a] + vPulseArr[b]) * 0.5 > 0.46,
         );
-        if (speakBlend > 0.08) {
+        // Subtle clarity accent strictly on existing eye-orbit & nasal-bridge edges (zero added geometry!)
+        drawEdgePass(
+          `rgba(182, 244, 255, ${clamp01(0.16 * stateBoost * (1 - blinkAmount * 0.42))})`,
+          0.9,
+          (a, b) => {
+            const mx = (positions[a * 3] + positions[b * 3]) * 0.5;
+            const my = (positions[a * 3 + 1] + positions[b * 3 + 1]) * 0.5;
+            const mz = (positions[a * 3 + 2] + positions[b * 3 + 2]) * 0.5;
+            const isEye =
+              mz > 0.57 &&
+              Math.min(
+                Math.hypot((mx + 0.2745) / 0.155, (my + 0.0164) / 0.088),
+                Math.hypot((mx - 0.2720) / 0.155, (my + 0.0168) / 0.088),
+              ) < 0.92;
+            const isNose = mz > 0.74 && Math.abs(mx) < 0.125 && my >= -0.42 && my <= 0.03;
+            return isEye || isNose;
+          },
+        );
+        if (activeSpeak > 0.08) {
           drawEdgePass(
-            `rgba(246, 124, 186, ${clamp01(speakBlend * (0.18 + smoothEnergy * 0.24))})`,
+            `rgba(246, 124, 186, ${clamp01(activeSpeak * (0.14 + smoothEnergy * 0.20))})`,
             1.0,
             (a, b, lf) => lf > 0.65 && ((mouthWeight[a] ?? 0) + (mouthWeight[b] ?? 0)) * 0.5 > 0.45,
           );
@@ -1039,14 +1017,15 @@ export function NeuralAuraCanvas2DFallback() {
       }
 
       // =========================================================================
-      // LAYER 4B: Delicate Neural Lip-Contour Filigree (active during SPEAKING!)
+      // LAYER 4B: Delicate Neural Lip-Contour Filigree (soft at rest, balanced during SPEAKING!)
       // =========================================================================
-      if (lipEdges.length > 0 && speakBlend > 0.05) {
-        const lipAlpha = clamp01(0.03 + speakBlend * (0.14 + smoothEnergy * 0.24));
+      if (lipEdges.length > 0) {
+        const artic = clamp01(smoothOpen + smoothRound + smoothSpread + smoothClose * 0.5);
+        const lipAlpha = clamp01(0.11 + activeSpeak * (0.06 + smoothEnergy * 0.12 + artic * 0.14));
         ctx.strokeStyle =
           errorBlend > 0.5
-            ? `rgba(250, 112, 118, ${lipAlpha})`
-            : `rgba(186, 248, 255, ${lipAlpha})`;
+            ? `rgba(250, 112, 118, ${clamp01(0.22)})`
+            : `rgba(164, 242, 255, ${lipAlpha})`;
         ctx.lineWidth = 0.95;
         ctx.beginPath();
         for (let i = 0; i < lipEdges.length - 1; i += 2) {
@@ -1061,6 +1040,7 @@ export function NeuralAuraCanvas2DFallback() {
       // =========================================================================
       // LAYER 4C: Dual-Tone Internal Synaptic Chords (Cyan + Golden Amber + Spatial Rays!)
       // =========================================================================
+      const chordFrontCalm = 1 - frontBlend * 0.36;
       const drawChords = (pairs: number[], isAmber: boolean) => {
         const segCount = Math.floor(pairs.length / 2);
         ctx.lineWidth = isAmber ? 0.95 : 0.85;
@@ -1068,8 +1048,8 @@ export function NeuralAuraCanvas2DFallback() {
           errorBlend > 0.5
             ? 'rgba(250, 112, 118, 0.22)'
             : isAmber
-              ? `rgba(255, 188, 72, ${clamp01(0.24 + thinkBlend * 0.30 + speakBlend * smoothEnergy * 0.14)})`
-              : `rgba(20, 214, 255, ${clamp01(0.20 + listenBlend * 0.16 + speakBlend * smoothEnergy * 0.14)})`;
+              ? `rgba(255, 188, 72, ${clamp01((0.22 + thinkBlend * 0.24 + activeSpeak * smoothEnergy * 0.08) * chordFrontCalm)})`
+              : `rgba(20, 214, 255, ${clamp01((0.18 + listenBlend * 0.14 + activeSpeak * smoothEnergy * 0.08) * chordFrontCalm)})`;
         ctx.beginPath();
         for (let i = 0; i < segCount; i++) {
           const u = pairs[i * 2];
@@ -1129,24 +1109,25 @@ export function NeuralAuraCanvas2DFallback() {
         }
 
         if (hasMorphs && mW > 0.02) {
-          px +=
-            (cloudOpen[idx3] * smoothOpen +
-              cloudRound[idx3] * smoothRound +
-              cloudSpread[idx3] * smoothSpread +
-              cloudClose[idx3] * smoothClose) *
-            speakBlend;
-          py +=
-            (cloudOpen[idx3 + 1] * smoothOpen +
-              cloudRound[idx3 + 1] * smoothRound +
-              cloudSpread[idx3 + 1] * smoothSpread +
-              cloudClose[idx3 + 1] * smoothClose) *
-            speakBlend;
-          pz +=
-            (cloudOpen[idx3 + 2] * smoothOpen +
-              cloudRound[idx3 + 2] * smoothRound +
-              cloudSpread[idx3 + 2] * smoothSpread +
-              cloudClose[idx3 + 2] * smoothClose) *
-            speakBlend;
+          const dx =
+            cloudOpen[idx3] * smoothOpen +
+            cloudRound[idx3] * smoothRound +
+            cloudSpread[idx3] * smoothSpread +
+            cloudClose[idx3] * smoothClose;
+          let dy =
+            cloudOpen[idx3 + 1] * smoothOpen +
+            cloudRound[idx3 + 1] * smoothRound +
+            cloudSpread[idx3 + 1] * smoothSpread +
+            cloudClose[idx3 + 1] * smoothClose;
+          if (dy > 0) dy *= 0.54;
+          const dz =
+            cloudOpen[idx3 + 2] * smoothOpen +
+            cloudRound[idx3 + 2] * smoothRound +
+            cloudSpread[idx3 + 2] * smoothSpread +
+            cloudClose[idx3 + 2] * smoothClose;
+          px += dx * activeSpeak;
+          py += dy * activeSpeak;
+          pz += dz * activeSpeak;
         }
 
         if (py < -1.8) continue;
@@ -1181,22 +1162,16 @@ export function NeuralAuraCanvas2DFallback() {
       }
 
       // =========================================================================
-      // LAYER 6: Delicate Ocular Starlight Whisper with Natural Periodic Blink
+      // LAYER 6: Delicate Ocular Starlight Whisper with Natural Irregular Blink
       // =========================================================================
-      blinkTimer -= dt;
-      if (blinkTimer <= 0) {
-        blinkProg = 1.0;
-        blinkTimer = 3.1 + (Math.sin(elapsed * 10.9) * 0.5 + 0.5) * 3.5;
-      }
-      if (blinkProg > 0) {
-        blinkProg = Math.max(0, blinkProg - dt * 6.5);
-      }
-      const blinkScale = reducedMotion ? 1.0 : Math.max(0.08, 1 - Math.sin(blinkProg * Math.PI) * 0.92);
-      const eyeOp = clamp01(0.62 + listenBlend * 0.22 + thinkBlend * 0.20 + speakBlend * smoothEnergy * 0.14);
+      const eyeOp = clamp01(
+        (0.66 + listenBlend * 0.20 + thinkBlend * 0.18 + activeSpeak * smoothEnergy * 0.12) *
+          (1 - blinkAmount * 0.55),
+      );
       const eyeStamp = errorBlend > 0.5 ? stamps.coral : thinkBlend > 0.5 ? stamps.hubAmber : stamps.hubCyan;
 
       for (const eye of [eyeLeft, eyeRight]) {
-        const [ex, ey, ez] = projectHead(eye[0], eye[1], eye[2] + 0.01);
+        const [ex, ey, ez] = projectHead(eye[0] + f.eyeGazeX, eye[1] + f.eyeGazeY, eye[2] + 0.01);
         if (ez < -0.1) continue;
         const ew = Math.max(7, auraPxScale * 0.048);
         const eh = ew * blinkScale;

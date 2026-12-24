@@ -101,6 +101,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
   const backendHealth = useExperienceStore((s) => s.backendHealth);
   const rendererMode = useExperienceStore((s) => s.rendererMode);
   const setRoute = useExperienceStore((s) => s.setRoute);
+  const mobilePanelOpen = useExperienceStore((s) => s.mobilePanelOpen);
   const infoPopoverOpen = useExperienceStore((s) => s.infoPopoverOpen);
   const setInfoPopoverOpen = useExperienceStore((s) => s.setInfoPopoverOpen);
   const replayPreloader = useExperienceStore((s) => s.replayPreloader);
@@ -149,9 +150,9 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
             : null;
 
   return (
-    <aside className="pointer-events-none relative flex h-full w-full flex-col justify-between p-4 lg:w-[41.5%] lg:p-0">
-      {/* Desktop Corner HUD L-Brackets framing the 3D stage (absent on mobile) */}
-      <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden="true">
+    <aside className="pointer-events-none relative flex h-full w-full flex-col justify-between p-4 md:w-[41%] md:p-0 lg:w-[41.5%]">
+      {/* Split-Screen Corner HUD L-Brackets framing the dedicated left 3D stage */}
+      <div className="pointer-events-none absolute inset-0 hidden md:block" aria-hidden="true">
         <span className="rz-corner rz-corner-tl" />
         <span className="rz-corner rz-corner-tr" />
         <span className="rz-corner rz-corner-bl" />
@@ -159,7 +160,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
       </div>
 
       {/* Top Row: Brand Wordmark + Mobile Sound/Menu Controls */}
-      <div className="pointer-events-auto relative z-20 flex items-center justify-between lg:px-6 lg:pt-5">
+      <div className="pointer-events-auto relative z-20 flex items-center justify-between md:px-5 md:pt-4 lg:px-6 lg:pt-5">
         <button
           type="button"
           onClick={() => setRoute('home')}
@@ -183,8 +184,8 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
           </span>
         </button>
 
-        {/* Mobile Top-Right Controls (Mute + 3-line Hamburger) */}
-        <div className="flex items-center gap-2 lg:hidden">
+        {/* Mobile Top-Right Controls (Mute + 3-line Hamburger, hidden on md+ split-screen) */}
+        <div className="flex items-center gap-2 md:hidden">
           <button
             type="button"
             onClick={toggleSound}
@@ -208,8 +209,12 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
       </div>
 
       {/* Bottom Clean Public Telemetry Strip + Collapsible Information & Visual Lab Popover */}
-      <div className="pointer-events-auto relative z-20 mb-[84px] flex flex-col gap-2 lg:mb-0 lg:px-6 lg:pb-5">
-        <div className="flex items-center justify-between pt-0.5 pr-14 lg:pr-0">
+      <div
+        className={`pointer-events-auto relative z-20 flex flex-col gap-2 transition-all duration-300 md:mb-0 md:px-5 md:pb-4 lg:px-6 lg:pb-5 ${
+          mobilePanelOpen ? 'mb-[calc(55vh+6px)] md:mb-0' : 'mb-[84px]'
+        }`}
+      >
+        <div className="flex items-center justify-between pt-0.5 pr-14 md:pr-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -242,13 +247,13 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
               )}
             </p>
 
-            {/* Desktop inline speaker toggle */}
+            {/* Split-screen inline speaker toggle */}
             <button
               type="button"
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute AI assistant sound' : 'Unmute AI assistant sound'}
               title={soundEnabled ? 'Mute voice output' : 'Unmute voice output'}
-              className="ml-0.5 hidden cursor-pointer items-center justify-center rounded-md p-1 text-cyan-400/75 transition hover:text-cyan-200 lg:inline-flex"
+              className="ml-0.5 hidden cursor-pointer items-center justify-center rounded-md p-1 text-cyan-400/75 transition hover:text-cyan-200 md:inline-flex"
             >
               {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 text-slate-500" />}
             </button>
@@ -261,7 +266,7 @@ export function LeftStageHud({ onToggleMenu }: LeftStageHudProps) {
             id="ai-assistant-info-popover"
             role="dialog"
             aria-label="About Abir's AI Assistant and Visual Lab"
-            className="rz-info-panel rz-scroll absolute bottom-12 left-0 z-30 max-h-[72vh] w-[min(92vw,364px)] overflow-y-auto rounded-2xl p-4 lg:bottom-16 lg:left-6"
+            className="rz-info-panel rz-scroll absolute bottom-12 left-0 z-30 max-h-[72vh] w-[min(92vw,364px)] overflow-y-auto rounded-2xl p-4 md:bottom-16 md:left-5 lg:left-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">

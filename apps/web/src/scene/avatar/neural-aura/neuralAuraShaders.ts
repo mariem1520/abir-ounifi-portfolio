@@ -31,11 +31,15 @@ export const P4_SURFACE_EDGE_VERT = /* glsl */ `
   uniform float uVisemeRound;
   uniform float uVisemeSpread;
   uniform float uVisemeClose;
+  uniform float uBlink;
 
   varying float vSalience;
   varying float vDissolve;
   varying float vCortex;
   varying float vMouth;
+  varying float vEyeContour;
+  varying float vNoseContour;
+  varying float vViewFacing;
   varying float vPulse;
   varying float vRim;
   varying float vY;
@@ -43,6 +47,22 @@ export const P4_SURFACE_EDGE_VERT = /* glsl */ `
 
   void main() {
     vec3 p = position;
+
+    // Subtle existing-topology landmark masks (zero added geometry, zero density increase)
+    float dEyeL = length((position.xy - vec2(-0.2745, -0.0164)) / vec2(0.155, 0.088));
+    float dEyeR = length((position.xy - vec2( 0.2720, -0.0168)) / vec2(0.155, 0.088));
+    float eyeDist = min(dEyeL, dEyeR);
+    float eyeFront = smoothstep(0.56, 0.67, position.z);
+    vEyeContour = smoothstep(1.0, 0.36, eyeDist) * eyeFront;
+    vNoseContour =
+      smoothstep(0.14, 0.02, abs(position.x)) *
+      smoothstep(-0.43, -0.34, position.y) *
+      smoothstep(0.05, -0.08, position.y) *
+      smoothstep(0.73, 0.87, position.z);
+
+    // Gentle natural eyelid blink dip strictly on existing upper-eyelid vertices
+    float eyeUpper = smoothstep(0.95, 0.30, eyeDist) * smoothstep(-0.022, 0.055, position.y) * eyeFront;
+    p.y -= eyeUpper * uBlink * 0.036;
 
     // Gentle weightless breathing
     float breathe = sin(uTime * 1.1 + p.y * 1.9) * 0.0055;
@@ -61,21 +81,26 @@ export const P4_SURFACE_EDGE_VERT = /* glsl */ `
     float reorg = smoothstep(0.58, 1.0, sin(p.y * 5.2 - uTime * 4.2 + aSeed * 6.2831));
     p += normalize(vec3(p.x, p.y * 0.35, p.z + 0.001)) * reorg * uThink * 0.018 * (0.4 + aCortex * 0.6);
 
-    // SPEAKING: organic 4-shape CC0 anatomical lip, chin & lower-jaw neural articulation
-    // plus subtle audio-coupled vocal resonance radiating delicately through surrounding lines
+    // SPEAKING: proportional CC0 anatomical lip & coordinated lower-jaw articulation
+    // Dampens excessive upward upper-lip lift and zeroes cleanly during ERROR/IDLE
+    float speakGate = uSpeak * (1.0 - uError);
     vec3 speechMorph =
       aMorphOpen * uVisemeOpen +
       aMorphRound * uVisemeRound +
       aMorphSpread * uVisemeSpread +
       aMorphClose * uVisemeClose;
-    p += speechMorph * uSpeak;
+    if (speechMorph.y > 0.0) {
+      speechMorph.y *= 0.54;
+    }
+    p += speechMorph * speakGate;
     float vocalResonance = sin(length(p.xy - vec2(0.0, -0.56)) * 8.5 - uTime * (4.2 + uVisualEnergy * 3.4));
-    p += normalize(vec3(p.x, p.y * 0.42, p.z + 0.01)) * vocalResonance * uSpeak * uVisualEnergy * 0.0085 * (0.35 + aMouth * 0.65);
+    p += normalize(vec3(p.x, p.y * 0.42, p.z + 0.01)) * vocalResonance * speakGate * uVisualEnergy * 0.0046 * (0.35 + aMouth * 0.65);
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     vec3 viewDir = normalize(-mvPos.xyz + vec3(0.0, 0.0, 0.0001));
     vec3 approxN = normalize(normalMatrix * normalize(vec3(p.x, p.y * 0.52, p.z + 0.10)));
-    vRim = pow(max(1.0 - abs(dot(viewDir, approxN)), 0.0001), 1.5);
+    vViewFacing = dot(viewDir, approxN);
+    vRim = pow(max(1.0 - abs(vViewFacing), 0.0001), 1.5);
 
     // Traveling optical impulses racing continuously along neural topology
     float waveUp = smoothstep(0.66, 1.0, sin(p.y * 5.0 - uTime * (1.7 + uThink * 3.8 + uSpeak * uVisualEnergy * 1.4) + p.z * 2.8));
@@ -100,11 +125,16 @@ export const P4_SURFACE_EDGE_FRAG = /* glsl */ `
   uniform float uError;
   uniform float uVisualEnergy;
   uniform float uOpacityScale;
+  uniform float uBlink;
+  uniform float uFrontBlend;
 
   varying float vSalience;
   varying float vDissolve;
   varying float vCortex;
   varying float vMouth;
+  varying float vEyeContour;
+  varying float vNoseContour;
+  varying float vViewFacing;
   varying float vPulse;
   varying float vRim;
   varying float vY;
@@ -130,27 +160,52 @@ export const P4_SURFACE_EDGE_FRAG = /* glsl */ `
     col = mix(col, colAmber, clamp(amberSignal, 0.0, 0.72));
 
     // Whisper of luminous rose-cyan warmth around sculpted vocal lines modulated by actual audio energy
-    float vocalGlow = vMouth * uSpeak * (0.20 + uVisualEnergy * 0.68);
-    col = mix(col, colRose, clamp(vocalGlow * 0.52, 0.0, 0.42));
+    float vocalGlow = vMouth * uSpeak * (1.0 - uError) * (0.18 + uVisualEnergy * 0.60);
+    col = mix(col, colRose, clamp(vocalGlow * 0.48, 0.0, 0.38));
+
+    // Subtle clarity boost strictly on existing eye orbits & nasal bridge/tip (zero added density!)
+    float eyeClarity = vEyeContour * (1.0 - uBlink * 0.42);
+    float featureHighlight = clamp(eyeClarity * 0.22 + vNoseContour * 0.16, 0.0, 0.30);
 
     // Crystalline white-cyan edge highlight carving the delicate feminine facial silhouette
     float profileEdge = smoothstep(0.38, 0.94, vRim) * front;
-    col = mix(col, colIceWhite, clamp(profileEdge * 0.72 + vPulse * 0.32 + vocalGlow * 0.28, 0.0, 0.86));
+    col = mix(
+      col,
+      colIceWhite,
+      clamp(profileEdge * 0.72 + vPulse * 0.30 + vocalGlow * 0.26 + featureHighlight, 0.0, 0.88)
+    );
 
     // Restrained warm coral signal in ERROR state
     col = mix(col, colCoral, uError * 0.88);
 
     float bottomFade = smoothstep(-1.86, -1.26, vY);
-    float rearFade = 1.0 - smoothstep(0.42, 1.0, vDissolve) * (0.64 - uListen * 0.26);
-    float alpha = (0.09 + front * 0.23 + vSalience * 0.15 + profileEdge * 0.38 + vPulse * 0.24);
-    alpha *= (1.0 + uListen * 0.20 + uThink * 0.22 + uSpeak * (0.12 + uVisualEnergy * 0.24));
-    alpha *= bottomFade * rearFade * uOpacityScale;
+    float rearFade = 1.0 - smoothstep(0.42, 1.0, vDissolve) * (0.64 - uListen * 0.22);
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.86));
+    // Continuous single-agent density parity: as P4 turns toward front-facing, gently fade
+    // rear-skull back-facing edges so they never stack dense additive clutter behind the face.
+    // At side-profile idle (uFrontBlend == 0), rearStackFade is strictly 1.0 (100% original P4!).
+    float isRearSkull = 1.0 - smoothstep(-0.18, 0.24, vZ);
+    float backFacingDim = mix(0.24, 1.0, smoothstep(-0.35, 0.35, vViewFacing));
+    float rearStackFade = mix(1.0, backFacingDim, uFrontBlend * isRearSkull * 0.86);
+
+    float alpha = (
+      0.09 +
+      front * 0.23 +
+      vSalience * 0.14 +
+      profileEdge * 0.36 +
+      vPulse * 0.20 +
+      eyeClarity * 0.12 +
+      vNoseContour * 0.09
+    );
+    // Keep overall head luminance steady from IDLE through SPEAKING (no sudden brightness jump!)
+    alpha *= (1.0 + uListen * 0.12 + uThink * 0.14 + uSpeak * 0.04);
+    alpha *= bottomFade * rearFade * rearStackFade * uOpacityScale;
+
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.84));
   }
 `;
 
-/* 1B. Delicate Neural Lip Contour Filigree (pure razor-fine lines illuminating subtly during speech!) */
+/* 1B. Delicate Neural Lip Contour Filigree (pure existing lines, softly visible at rest & articulated in speech!) */
 export const P4_LIP_CONTOUR_VERT = /* glsl */ `
   attribute vec3 aMorphOpen;
   attribute vec3 aMorphRound;
@@ -160,6 +215,7 @@ export const P4_LIP_CONTOUR_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uListen;
   uniform float uSpeak;
+  uniform float uError;
   uniform float uVisualEnergy;
   uniform float uVisemeOpen;
   uniform float uVisemeRound;
@@ -175,12 +231,16 @@ export const P4_LIP_CONTOUR_VERT = /* glsl */ `
     p += normalize(vec3(p.x, p.y * 0.45, p.z + 0.001)) * breathe;
     p *= (1.0 - uListen * (0.022 + uVisualEnergy * 0.018));
 
+    float speakGate = uSpeak * (1.0 - uError);
     vec3 speechMorph =
       aMorphOpen * uVisemeOpen +
       aMorphRound * uVisemeRound +
       aMorphSpread * uVisemeSpread +
       aMorphClose * uVisemeClose;
-    p += speechMorph * uSpeak;
+    if (speechMorph.y > 0.0) {
+      speechMorph.y *= 0.54;
+    }
+    p += speechMorph * speakGate;
     // Micro-offset forward (0.004) so delicate lip neural lines read crisply without z-fighting
     p.z += 0.004;
 
@@ -205,15 +265,16 @@ export const P4_LIP_CONTOUR_FRAG = /* glsl */ `
     vec3 colRose  = vec3(0.98, 0.56, 0.78);
     vec3 colCoral = vec3(0.98, 0.44, 0.46);
 
+    float speakGate = uSpeak * (1.0 - uError);
     float centerFocus = smoothstep(0.26, 0.02, vX);
-    vec3 col = mix(colCyan, colIce, clamp(0.35 + uVisualEnergy * 0.55 + uHighBand * 0.25, 0.0, 0.90));
-    col = mix(col, colRose, centerFocus * uSpeak * (0.20 + uVisualEnergy * 0.34));
+    vec3 col = mix(colCyan, colIce, clamp(0.28 + uVisualEnergy * 0.36 + uHighBand * 0.18, 0.0, 0.78));
+    col = mix(col, colRose, centerFocus * speakGate * (0.16 + uVisualEnergy * 0.26));
     col = mix(col, colCoral, uError * 0.88);
 
-    // Whisper-invisible at rest; razor-delicate luminous contour during front-facing speech (never over-bright!)
-    float restAlpha = 0.03;
-    float speakAlpha = uSpeak * (0.12 + uVisualEnergy * 0.24 + vArticulation * 0.11) * (0.55 + centerFocus * 0.45);
-    gl_FragColor = vec4(col, clamp(restAlpha + speakAlpha, 0.0, 0.42));
+    // Subtle, clearly legible existing lip contour at rest; balanced glow during articulation (no closed-lip bloom)
+    float restAlpha = 0.12 * (0.72 + centerFocus * 0.28);
+    float speakAlpha = speakGate * (0.06 + uVisualEnergy * 0.12 + vArticulation * 0.16) * (0.65 + centerFocus * 0.35);
+    gl_FragColor = vec4(col, clamp(restAlpha + speakAlpha, 0.0, 0.38));
   }
 `;
 
@@ -255,6 +316,7 @@ export const P4_CHORD_FRAG = /* glsl */ `
   uniform float uVisualEnergy;
   uniform float uIsAmber;
   uniform float uOpacityScale;
+  uniform float uFrontBlend;
 
   varying float vAlong;
   varying float vPulse;
@@ -276,13 +338,15 @@ export const P4_CHORD_FRAG = /* glsl */ `
     float edgeFade = sin(vAlong * 3.14159);
     float bottomFade = smoothstep(-1.82, -1.22, vY);
     float stateBoost = mix(
-      1.0 + uListen * 0.32 + uSpeak * (0.14 + uVisualEnergy * 0.34),
-      0.82 + uThink * 0.92 + uSpeak * (0.16 + uVisualEnergy * 0.32),
+      1.0 + uListen * 0.22 + uSpeak * (0.04 + uVisualEnergy * 0.14),
+      0.82 + uThink * 0.72 + uSpeak * (0.06 + uVisualEnergy * 0.14),
       uIsAmber
     );
-    float alpha = (0.11 + vPulse * 0.70) * (0.30 + edgeFade * 0.70) * bottomFade * uOpacityScale * stateBoost;
+    // Keep internal synaptic chords delicate when facing forward so facial contours stay crisp
+    float frontCalm = mix(1.0, 0.62, uFrontBlend);
+    float alpha = (0.11 + vPulse * 0.65) * (0.30 + edgeFade * 0.70) * bottomFade * uOpacityScale * stateBoost * frontCalm;
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.90));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.84));
   }
 `;
 
@@ -304,6 +368,7 @@ export const P4_CLOUD_VERT = /* glsl */ `
   uniform float uListen;
   uniform float uThink;
   uniform float uSpeak;
+  uniform float uError;
   uniform float uVisualEnergy;
   uniform float uVisemeOpen;
   uniform float uVisemeRound;
@@ -333,13 +398,17 @@ export const P4_CLOUD_VERT = /* glsl */ `
     p += aDrift * (travel * reach) + curl * (0.35 + aDissolve * 0.65);
     p *= (1.0 - uListen * (0.042 + uVisualEnergy * 0.025));
 
-    // SPEAKING: particles around lips, chin & jaw follow exact CC0 viseme morph trajectories!
+    // SPEAKING: particles around lips, chin & jaw follow exact proportional CC0 viseme trajectories
+    float speakGate = uSpeak * (1.0 - uError);
     vec3 speechMorph =
       aMorphOpen * uVisemeOpen +
       aMorphRound * uVisemeRound +
       aMorphSpread * uVisemeSpread +
       aMorphClose * uVisemeClose;
-    p += speechMorph * uSpeak;
+    if (speechMorph.y > 0.0) {
+      speechMorph.y *= 0.54;
+    }
+    p += speechMorph * speakGate;
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mvPos;
@@ -429,27 +498,29 @@ export const P4_STREAM_VERT = /* glsl */ `
   void main() {
     vec3 p = position;
 
+    // Restrained, silky organic flow along posterior filaments (never whipping or crossing face!)
     float tail = pow(max(aAlong, 0.0001), 1.65);
-    float speed = 0.95 + uThink * 1.35 + uSpeak * (0.95 + uVisualEnergy * 1.95);
-    float ampBoost = 0.12 + uSpeak * (0.055 + uVisualEnergy * 0.135);
+    float speed = 0.86 + uThink * 0.65 + uSpeak * (0.34 + uVisualEnergy * 0.55);
+    float ampBoost = 0.072 + uSpeak * (0.016 + uVisualEnergy * 0.036);
     float swayY =
-      (sin(uTime * speed - aAlong * 5.2 + aStrand * 6.2831) * 0.72 +
-       sin(uTime * (speed * 1.65) - aAlong * 9.5 + aStrand * 13.4) * 0.28) *
+      (sin(uTime * speed - aAlong * 4.8 + aStrand * 6.2831) * 0.74 +
+       sin(uTime * (speed * 1.55) - aAlong * 8.6 + aStrand * 13.4) * 0.26) *
       ampBoost *
       tail;
     float swayZ =
-      (cos(uTime * (speed * 0.76) - aAlong * 4.4 + aStrand * 8.4) * 0.75 +
-       cos(uTime * (speed * 1.35) - aAlong * 8.1 + aStrand * 4.9) * 0.25) *
-      (0.095 + uSpeak * uVisualEnergy * 0.055) *
+      (cos(uTime * (speed * 0.72) - aAlong * 4.2 + aStrand * 8.4) * 0.76 +
+       cos(uTime * (speed * 1.25) - aAlong * 7.6 + aStrand * 4.9) * 0.24) *
+      (0.055 + uSpeak * uVisualEnergy * 0.022) *
       tail;
 
-    p.z += uListen * (0.36 + uVisualEnergy * 0.24) * tail;
+    // Keep filaments strictly posterior behind occiput/neck (never drifting forward over face)
+    p.z = min(p.z + uListen * (0.16 + uVisualEnergy * 0.10) * tail, -0.18);
     p.y += swayY;
-    p.x += swayZ * 0.68;
+    p.x += swayZ * 0.58;
 
-    float photonFreq = 11.5 + aIsAmber * 3.2;
-    float photonSpeed = 2.3 + uThink * 3.8 + uSpeak * (2.1 + uVisualEnergy * 3.8);
-    vPulse = pow(max(smoothstep(0.46, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 16.0)), 0.0001), 1.5);
+    float photonFreq = 11.0 + aIsAmber * 2.8;
+    float photonSpeed = 2.0 + uThink * 2.6 + uSpeak * (1.1 + uVisualEnergy * 1.8);
+    vPulse = pow(max(smoothstep(0.48, 1.0, sin(aAlong * photonFreq - uTime * photonSpeed + aStrand * 16.0)), 0.0001), 1.5);
 
     vAlong = aAlong;
     vStrand = aStrand;
@@ -465,6 +536,7 @@ export const P4_STREAM_FRAG = /* glsl */ `
   uniform float uSpeak;
   uniform float uError;
   uniform float uVisualEnergy;
+  uniform float uFrontBlend;
 
   varying float vAlong;
   varying float vStrand;
@@ -481,20 +553,21 @@ export const P4_STREAM_FRAG = /* glsl */ `
     vec3 colCoral  = vec3(0.98, 0.44, 0.46);
 
     vec3 coolStream = mix(colCyan, colBlue, vAlong * 0.6);
-    coolStream = mix(coolStream, colViolet, smoothstep(0.32, 0.95, vAlong) * (0.45 + uThink * 0.35));
-    coolStream = mix(coolStream, colRose, smoothstep(0.72, 1.0, fract(vStrand * 4.3)) * (0.28 + uSpeak * (0.25 + uVisualEnergy * 0.42)));
+    coolStream = mix(coolStream, colViolet, smoothstep(0.32, 0.95, vAlong) * (0.45 + uThink * 0.30));
+    coolStream = mix(coolStream, colRose, smoothstep(0.72, 1.0, fract(vStrand * 4.3)) * (0.24 + uSpeak * (0.18 + uVisualEnergy * 0.28)));
 
     vec3 warmStream = mix(colAmber, colGold, vPulse * 0.65);
     float amberMix = vIsAmber * (1.0 - uListen * 0.55);
     vec3 col = mix(coolStream, warmStream, amberMix);
-    col += vec3(0.28, 0.44, 0.52) * vPulse * (1.0 - amberMix) * (0.48 + uSpeak * uVisualEnergy * 0.35);
+    col += vec3(0.24, 0.38, 0.46) * vPulse * (1.0 - amberMix) * (0.42 + uSpeak * uVisualEnergy * 0.22);
     col = mix(col, colCoral, uError * 0.90);
 
     float fadeIn = smoothstep(0.0, 0.10, vAlong);
     float fadeOut = 1.0 - smoothstep(0.38, 1.0, vAlong);
-    float alpha = fadeIn * fadeOut * (0.22 + vPulse * 0.54) * (1.0 + uThink * 0.25 + uSpeak * (0.12 + uVisualEnergy * 0.32));
+    float frontCalm = mix(1.0, 0.72, uFrontBlend * 0.60);
+    float alpha = fadeIn * fadeOut * (0.24 + vPulse * 0.52) * (1.0 + uThink * 0.18 + uSpeak * (0.05 + uVisualEnergy * 0.16)) * frontCalm;
 
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.84));
   }
 `;
 
@@ -568,6 +641,7 @@ export const P4_HOLLOW_VEIL_VERT = /* glsl */ `
   attribute vec3 aMorphClose;
 
   uniform float uSpeak;
+  uniform float uError;
   uniform float uVisemeOpen;
   uniform float uVisemeRound;
   uniform float uVisemeSpread;
@@ -580,12 +654,16 @@ export const P4_HOLLOW_VEIL_VERT = /* glsl */ `
 
   void main() {
     vec3 p = position;
+    float speakGate = uSpeak * (1.0 - uError);
     vec3 speechMorph =
       aMorphOpen * uVisemeOpen +
       aMorphRound * uVisemeRound +
       aMorphSpread * uVisemeSpread +
       aMorphClose * uVisemeClose;
-    p += speechMorph * uSpeak;
+    if (speechMorph.y > 0.0) {
+      speechMorph.y *= 0.54;
+    }
+    p += speechMorph * speakGate;
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     vNormal = normalize(normalMatrix * normal);

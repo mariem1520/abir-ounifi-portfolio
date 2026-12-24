@@ -11,6 +11,7 @@ import {
   type MicMonitorHandle,
 } from '../services/audioSyncEngine';
 import { speechSyncChannel } from '../scene/avatar/neural-aura/speechArticulation';
+import { neuralAuraAnimator } from '../scene/avatar/neural-aura/neuralAuraAnimator';
 import {
   isSpeechRecognitionSupported,
   startSpeechRecognition,
@@ -83,6 +84,7 @@ export function useAssistantController() {
     }
     audioSyncEngine.stopSpeech();
     speechSyncChannel.reset();
+    neuralAuraAnimator.notifySpeechInterrupted();
     const store = useExperienceStore.getState();
     store.setSpeakingMessageId(null);
     store.setAudioEnergy(0, 'none');
@@ -355,9 +357,14 @@ export function useAssistantController() {
           err instanceof Error && err.message
             ? err.message
             : 'Unable to reach Abir’s AI backend. Please verify the FastAPI service is running and try again.';
+        const isLocalHost =
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
         const friendly =
           msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('networkerror')
-            ? 'Could not connect to the FastAPI AI backend (port 8000). Verify the backend server is running and click Retry.'
+            ? isLocalHost
+              ? 'Could not connect to the local FastAPI AI backend (port 8000). Verify the backend server is running and click Retry.'
+              : 'The AI assistant backend is waking up from sleep or temporarily unreachable. Please wait a few seconds and click Retry.'
             : msg;
 
         const st = useExperienceStore.getState();

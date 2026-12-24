@@ -167,18 +167,18 @@ export function RecurzivShell() {
   };
 
   return (
-    <div className="relative z-10 flex h-full w-full flex-col lg:flex-row lg:gap-[14px] lg:p-[14px]">
-      {/* LEFT PERSISTENT 3D STAGE HUD (~41.5% desktop / full-bleed mobile) */}
+    <div className="relative z-10 flex h-full w-full flex-col md:flex-row md:gap-[12px] md:p-[12px] lg:gap-[14px] lg:p-[14px]">
+      {/* LEFT PERSISTENT 3D STAGE HUD (~41% tablet / 41.5% desktop / unobstructed upper mobile stage) */}
       <LeftStageHud onToggleMenu={() => setMenuOpen(true)} />
 
-      {/* RIGHT COLUMN: Glass Container + Docked Bottom Chat Bar (~58.5% desktop) */}
-      <div className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex flex-col lg:pointer-events-auto lg:static lg:h-full lg:w-[58.5%]">
-        {/* Translucent Dark-Glass Main Panel (#info-panel) with top/bottom scrollbar arrow endcaps */}
+      {/* RIGHT COLUMN: Glass Container + Docked Bottom Chat Bar (~59% tablet / 58.5% desktop) */}
+      <div className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex flex-col md:pointer-events-auto md:static md:h-full md:w-[59%] lg:w-[58.5%]">
+        {/* Translucent Dark-Glass Main Panel (#info-panel) — docks in lower half on mobile so agent stays 100% visible above */}
         <div
-          className={`rz-info-panel fixed inset-x-3 top-[78px] bottom-[106px] z-30 flex flex-col overflow-hidden transition-all duration-300 lg:relative lg:inset-auto lg:z-auto lg:flex-1 ${
+          className={`rz-info-panel fixed inset-x-3 top-[45%] bottom-[98px] z-30 flex flex-col overflow-hidden transition-all duration-300 md:relative md:inset-auto md:z-auto md:flex-1 ${
             mobilePanelOpen
               ? 'pointer-events-auto translate-y-0 opacity-100'
-              : 'pointer-events-none translate-y-4 opacity-0 lg:pointer-events-auto lg:translate-y-0 lg:opacity-100'
+              : 'pointer-events-none translate-y-4 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100'
           }`}
         >
           {/* Subtle Cyan Triangle Scrollbar Endcaps */}
@@ -224,7 +224,7 @@ export function RecurzivShell() {
                   onClick={() => setMenuOpen(true)}
                   aria-label="Open portfolio navigation menu"
                   title="Open 8-section navigation menu"
-                  className="hidden h-9 w-9 cursor-pointer flex-col items-end justify-center gap-[5px] text-slate-300 transition hover:text-[#00d4ff] lg:flex"
+                  className="hidden h-9 w-9 cursor-pointer flex-col items-end justify-center gap-[5px] text-slate-300 transition hover:text-[#00d4ff] md:flex"
                 >
                   <span className="h-[1px] w-6 bg-current" />
                   <span className="h-[1px] w-5 bg-current opacity-85" />
@@ -343,12 +343,12 @@ export function RecurzivShell() {
         />
       </div>
 
-      {/* Mobile Floating Panel Toggle (root-level z-40) */}
+      {/* Mobile Floating Panel Toggle (root-level z-40, hidden on split-screen md+ where panel is permanently docked) */}
       <button
         type="button"
         onClick={() => setMobilePanelOpen(!mobilePanelOpen)}
         aria-label={mobilePanelOpen ? 'Close Portfolio panel' : 'Open Portfolio panel'}
-        className={`pointer-events-auto fixed right-4 bottom-[96px] z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border backdrop-blur-md transition lg:hidden ${
+        className={`pointer-events-auto fixed right-4 bottom-[96px] z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border backdrop-blur-md transition md:hidden ${
           mobilePanelOpen
             ? 'border-cyan-400/80 bg-[#05152b]/95 text-cyan-300 shadow-[0_0_20px_rgba(0,212,255,0.45)]'
             : 'border-cyan-400/35 bg-[#051126]/85 text-slate-200 hover:border-cyan-400/65'

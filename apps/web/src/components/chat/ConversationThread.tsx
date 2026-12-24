@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -52,6 +52,18 @@ export function ConversationThread({
   const backendHealth = useExperienceStore((s) => s.backendHealth);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [slowWakeNotice, setSlowWakeNotice] = useState(false);
+
+  const isAwaitingFirstToken = messages.some((m) => m.role === 'assistant' && m.streaming && !m.content);
+
+  useEffect(() => {
+    if (!isAwaitingFirstToken) {
+      setSlowWakeNotice(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWakeNotice(true), 2200);
+    return () => window.clearTimeout(timer);
+  }, [isAwaitingFirstToken]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -105,7 +117,7 @@ export function ConversationThread({
     }
     return (
       <span className="rz-mono inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-400/[0.06] px-2.5 py-0.5 text-[9.5px] tracking-[0.12em] text-cyan-300/85 uppercase">
-        {backendHealth?.online ? formatProviderLabel(backendHealth.aiProvider, backendHealth.aiFallback) : 'api ready'}
+        {backendHealth?.online ? formatProviderLabel(backendHealth.aiProvider, backendHealth.aiFallback) : 'waking api'}
       </span>
     );
   };
@@ -212,6 +224,13 @@ export function ConversationThread({
 
                 <p className="whitespace-pre-wrap">
                   {msg.content}
+                  {msg.streaming && !msg.content && (
+                    <span className="rz-mono text-[11px] tracking-[0.06em] text-cyan-200/80">
+                      {slowWakeNotice
+                        ? 'waking AI service (free-tier cold start may take ~20–40s on first visit)...'
+                        : 'thinking...'}
+                    </span>
+                  )}
                   {msg.streaming && (
                     <span
                       className="ml-1 inline-block h-[13px] w-[7px] translate-y-[2px] animate-pulse bg-[#00d4ff]"

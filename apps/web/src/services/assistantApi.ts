@@ -127,7 +127,7 @@ export async function streamAssistantChat({
   onAction,
 }: StreamChatParams): Promise<{ fullText: string; provider: string; fallback: boolean }> {
   let res: Response | null = null;
-  const maxAttempts = 2;
+  const maxAttempts = 3;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -141,7 +141,7 @@ export async function streamAssistantChat({
       if (res.ok) break;
 
       if (attempt < maxAttempts && isTransientWakeupStatus(res.status)) {
-        await delayWithAbort(2200, signal);
+        await delayWithAbort(2600, signal);
         continue;
       }
 
@@ -162,7 +162,7 @@ export async function streamAssistantChat({
         throw err;
       }
       if (attempt < maxAttempts && err instanceof TypeError) {
-        await delayWithAbort(2200, signal);
+        await delayWithAbort(2600, signal);
         continue;
       }
       throw err;
